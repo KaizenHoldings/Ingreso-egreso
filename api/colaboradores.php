@@ -12,14 +12,9 @@ function validar_fecha_razonable_colab(string $fecha, string $etiqueta = 'fecha'
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {
         json_error("La $etiqueta no tiene formato válido (AAAA-MM-DD).", 400);
     }
-    $dt = DateTimeImmutable::createFromFormat('Y-m-d', $fecha);
-    if (!$dt || $dt->format('Y-m-d') !== $fecha) {
+    $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $fecha);
+    if (!$dt || $dt->format('Y-m-d') !== $fecha || (int) $dt->format('Y') < 1000) {
         json_error("La $etiqueta no es una fecha calendario válida.", 400);
-    }
-    $min = new DateTimeImmutable('2020-01-01');
-    $max = (new DateTimeImmutable('today'))->modify('+7 days');
-    if ($dt < $min || $dt > $max) {
-        json_error("La $etiqueta está fuera del rango permitido (entre 2020 y máximo 7 días a futuro).", 400);
     }
 }
 

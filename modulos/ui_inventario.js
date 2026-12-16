@@ -20,7 +20,7 @@ import {
     obtenerResponsablePorDefecto
 } from './estado.js';
 import { escaparHtml, formatearFechaActa, obtenerFechaLocalIso } from './formato.js';
-import { dividirCedulaVE, combinarCedulaVE } from './validacion.js';
+import { dividirCedulaVE, combinarCedulaVE } from './validacion.js?v=20261216a';
 import { mostrarToast } from './ui_toast.js';
 import { confirmarAccionPokaYoke } from './ui_confirm.js';
 import { crearEstadoPaginacion, paginarLista, renderizarPaginacion } from './ui_paginacion.js';

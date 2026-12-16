@@ -34,7 +34,7 @@ import {
     combinarCedulaVE,
     tieneIncidenciaDevolucion,
     MAX_EQUIPOS_POR_ACTA
-} from './modulos/validacion.js';
+} from './modulos/validacion.js?v=20261216a';
 import { construirPaginasActaDetalladas } from './modulos/plantillas.js?v=20261211c';
 import { exportarActaPdf, imprimirActa } from './modulos/exportador.js';
 import { mostrarToast } from './modulos/ui_toast.js';

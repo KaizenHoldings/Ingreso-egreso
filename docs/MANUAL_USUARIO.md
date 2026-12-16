@@ -174,7 +174,7 @@ Al abrir el aplicativo, el módulo **Generar Acta** inicia automáticamente en m
    - **Empresa emisora `*`**: seleccione la empresa correspondiente (ej. `GLOBAL ISELA FOODS`, `KAIZEN CASA DE BOLSA`, `KAIZEN FINANCIAL GROUP`, `KAIZEN HOLDINGS`, `SOCADO`). *Nota: las empresas marcadas como "Paraguas de inventario" no aparecen aquí.*
    - Verifique la píldora de **ACTIVOS** en la esquina superior derecha de la tarjeta: muestra en miniatura el logo activo y cuatro puntos indicadores (`Logo H/V`, `Wi-Fi`, `Android`, `iOS`). Un punto verde confirma que la imagen está lista; un punto gris/ámbar advierte que falta configurarla (puede acceder con el botón **Configurar**).
    - **Sede / Ubicación**: se filtra automáticamente según la empresa elegida (mostrando las sedes de esa empresa más las sedes globales) y selecciona la sede predeterminada.
-   - **Fecha del acta `*`**: por defecto la fecha actual (rango permitido: desde `2020-01-01` hasta máximo 7 días a futuro).
+   - **Fecha del acta `*`**: por defecto la fecha actual (se permite seleccionar cualquier fecha calendario válida de su preferencia, sin límite de rango).
    - **Responsable TI (Firma)**: selecciona automáticamente al firmante predeterminado de TI (puede cambiarse por otro miembro activo).
 
 3. **Completar Sección `02` — Datos del Colaborador:**
@@ -742,7 +742,7 @@ En la subpestaña **`Catálogos`** puede ampliar o ajustar las tres listas despl
 |---|---|---|
 | **Secciones activas** | Al menos 1 sección (Bienvenida/Accesos o Equipos) debe estar encendida | Impide emitir documentos en blanco |
 | **Empresa emisora** | Obligatoria, activa y `solo_inventario = 0` | Bloquea empresas inactivas o paraguas de stock |
-| **Fecha del acta** | Formato `AAAA-MM-DD`, entre `2020-01-01` y `hoy + 7 días` | En Egreso/Cambio, no puede ser anterior a la `fecha_asignacion` del equipo |
+| **Fecha del acta** | Formato `AAAA-MM-DD` (fecha calendario válida, sin límite de rango) | En Egreso/Cambio, no puede ser anterior a la `fecha_asignacion` del equipo |
 | **Cédula / C.I.** *(Persona)* | Prefijo `V-` o `E-` + `6` a `10` dígitos numéricos | Normaliza dígitos automáticamente y detecta duplicados en BD |
 | **Supervisor directo** | Debe ser un colaborador `Persona` existente en BD distinto del propio colaborador | Evita errores tipográficos y auto-supervisión |
 | **Correo corporativo** | Formato válido `usuario@dominio.ext` (obligatorio con Hoja de Bienvenida) | Advierte con modal de confirmación si el dominio difiere del dominio de la empresa |

@@ -78,7 +78,7 @@ export function validarEstadoActa(datos, { hayColaboradoresActivos = false } = {
         });
     }
 
-    // Validación de fecha razonable (2020-01-01 hasta hoy + 7 días)
+    // Validación de fecha calendario válida (sin restricción de rango)
     const fechaStr = String(datos.fecha || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
         errores.push({
@@ -88,14 +88,10 @@ export function validarEstadoActa(datos, { hayColaboradoresActivos = false } = {
     } else {
         const [y, m, d] = fechaStr.split('-').map(Number);
         const dt = new Date(y, m - 1, d);
-        const min = new Date(2020, 0, 1);
-        const max = new Date();
-        max.setHours(0, 0, 0, 0);
-        max.setDate(max.getDate() + 7);
-        if (dt < min || dt > max) {
+        if (y < 1000 || y > 9999 || dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
             errores.push({
                 campo: 'acta-fecha',
-                mensaje: 'La fecha debe estar entre el año 2020 y máximo 7 días a futuro.'
+                mensaje: 'La fecha del acta no es una fecha calendario válida.'
             });
         }
     }

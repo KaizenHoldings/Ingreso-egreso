@@ -78,14 +78,9 @@ function validar_fecha_razonable(string $fecha): void
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {
         json_error('La fecha del acta no tiene un formato válido (AAAA-MM-DD).', 400);
     }
-    $dt = DateTimeImmutable::createFromFormat('Y-m-d', $fecha);
-    if (!$dt || $dt->format('Y-m-d') !== $fecha) {
+    $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $fecha);
+    if (!$dt || $dt->format('Y-m-d') !== $fecha || (int) $dt->format('Y') < 1000) {
         json_error('La fecha del acta no es una fecha calendario válida.', 400);
-    }
-    $min = new DateTimeImmutable('2020-01-01');
-    $max = (new DateTimeImmutable('today'))->modify('+7 days');
-    if ($dt < $min || $dt > $max) {
-        json_error('La fecha del acta está fuera del rango permitido (entre 2020 y máximo 7 días a futuro).', 400);
     }
 }
 
