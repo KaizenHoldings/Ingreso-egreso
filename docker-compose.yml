@@ -1,0 +1,92 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: egreso_ing_app
+    restart: unless-stopped
+    ports:
+      # Puerto cambiado del estándar 80 -> 8088 (configurable en .env)
+      - "${APP_PORT:-8088}:80"
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-egreso_ing_db}
+      DB_USER: ${DB_USER:-egreso_user}
+      DB_PASS: ${DB_PASS:-egreso_pass_2026}
+      TZ: ${TZ:-America/Caracas}
+    volumes:
+      # Persistir logos y códigos QR subidos desde la aplicación
+      - ./uploads:/var/www/html/uploads
+      # Para desarrollo con cambios en vivo sin reconstruir la imagen, descomenta las siguientes líneas:
+      # - ./index.html:/var/www/html/index.html
+      # - ./style.css:/var/www/html/style.css
+      # - ./app.js:/var/www/html/app.js
+      # - ./api:/var/www/html/api
+      # - ./modulos:/var/www/html/modulos
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - egreso_net
+
+  db:
+    image: mariadb:10.11
+    container_name: egreso_ing_db
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      # Puerto cambiado del estándar 3306 -> 3309 (configurable en .env)
+      - "${DB_PORT:-3309}:3306"
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:-egreso_ing_db}
+      MARIADB_USER: ${DB_USER:-egreso_user}
+      MARIADB_PASSWORD: ${DB_PASS:-egreso_pass_2026}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASS:-root_egreso_2026}
+      TZ: ${TZ:-America/Caracas}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - ./database/migration_poka_yoke.sql:/docker-entrypoint-initdb.d/03-migration_poka_yoke.sql:ro
+      - ./database/migration_supervisor.sql:/docker-entrypoint-initdb.d/04-migration_supervisor.sql:ro
+      - ./docker/db/05-align-auto-increment.sql:/docker-entrypoint-initdb.d/05-align-auto-increment.sql:ro
+      - ./database/import_empleados_activos.sql:/docker-entrypoint-initdb.d/06-import_empleados_activos.sql:ro
+      - ./database/import_equipos_asignaciones.sql:/docker-entrypoint-initdb.d/07-import_equipos_asignaciones.sql:ro
+      - ./database/migration_solo_inventario.sql:/docker-entrypoint-initdb.d/08-migration_solo_inventario.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+    networks:
+      - egreso_net
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: egreso_ing_pma
+    restart: unless-stopped
+    ports:
+      # Puerto cambiado del estándar 8080 -> 8089 (configurable en .env)
+      - "${PMA_PORT:-8089}:80"
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      PMA_USER: ${DB_USER:-egreso_user}
+      PMA_PASSWORD: ${DB_PASS:-egreso_pass_2026}
+      UPLOAD_LIMIT: 64M
+      TZ: ${TZ:-America/Caracas}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - egreso_net
+
+volumes:
+  db_data:
+    name: egreso_ing_db_data
+
+networks:
+  egreso_net:
+    driver: bridge

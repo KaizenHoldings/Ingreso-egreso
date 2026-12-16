@@ -1,0 +1,19 @@
+# Evitar caché obsoleta de CSS, JS y HTML en entorno local
+<IfModule mod_headers.c>
+    <FilesMatch "\.(css|js|html)$">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set Pragma "no-cache"
+        Header set Expires "0"
+    </FilesMatch>
+</IfModule>
+
+# Bloquear acceso web a archivos de entorno y Docker
+<FilesMatch "^(\.env(\..*)?|\.dockerignore|\.gitignore|Dockerfile|docker-compose.*\.ya?ml)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

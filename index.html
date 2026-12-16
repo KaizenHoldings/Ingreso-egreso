@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Actas IT — Gestión de Ingreso, Egreso e Inventario</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css?v=20261211c">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+
+<body data-mode="ingreso">
+    <!-- Barra superior fija con navegación principal -->
+    <header class="app-header no-print">
+        <div class="app-header-inner">
+            <div class="app-brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <i class="fa-solid fa-file-signature"></i>
+                </div>
+                <div class="brand-copy">
+                    <div class="brand-title-row">
+                        <h1>Actas IT</h1>
+                        <span class="badge-local" id="badge-db-status" title="Conectado a base de datos MySQL">
+                            <span class="pulse-dot" aria-hidden="true"></span>
+                            MySQL
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="main-nav" aria-label="Navegación principal">
+                <button type="button" class="main-nav-btn active" data-view="generar">
+                    <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+                    <span>Generar Acta</span>
+                </button>
+                <button type="button" class="main-nav-btn" data-view="historial">
+                    <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+                    <span>Historial</span>
+                    <span class="nav-count" id="nav-badge-actas">0</span>
+                </button>
+                <button type="button" class="main-nav-btn" data-view="inventario">
+                    <i class="fa-solid fa-laptop" aria-hidden="true"></i>
+                    <span>Inventario</span>
+                </button>
+                <button type="button" class="main-nav-btn" data-view="config">
+                    <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+                    <span>Configuración</span>
+                </button>
+            </nav>
+
+            <div class="header-actions">
+                <button type="button" id="btn-limpiar" class="btn btn-ghost btn-auto" title="Limpiar formulario actual">
+                    <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                    <span>Reiniciar</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="app-shell">
+        <!-- ================================================================
+             VISTA 1: GENERAR ACTA (INGRESO / EGRESO)
+             ================================================================ -->
+        <div id="view-generar" class="app-view">
+            <section class="mode-section no-print" aria-label="Selección del tipo de acta">
+                <nav class="mode-bar" role="tablist" aria-label="Tipo de acta">
+                    <div class="mode-slider" id="mode-slider" aria-hidden="true"></div>
+                    <button type="button" class="mode-btn active" data-tipo="ingreso" role="tab" aria-selected="true">
+                        <span class="mode-icon" aria-hidden="true">
+                            <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                        </span>
+                        <span class="mode-text">
+                            <span class="mode-title">Acta de Ingreso</span>
+                            <span class="mode-sub">Bienvenida y entrega de equipos</span>
+                        </span>
+                    </button>
+                    <button type="button" class="mode-btn" data-tipo="egreso" role="tab" aria-selected="false">
+                        <span class="mode-icon" aria-hidden="true">
+                            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                        </span>
+                        <span class="mode-text">
+                            <span class="mode-title">Acta de Egreso</span>
+                            <span class="mode-sub">Baja de accesos y devolución</span>
+                        </span>
+                    </button>
+                </nav>
+
+                <div class="quick-steps" aria-label="Secciones del formulario">
+                    <a href="#card-corporativo" class="quick-step-link"><span>01</span> Empresa</a>
+                    <a href="#card-colaborador" class="quick-step-link"><span>02</span> Colaborador</a>
+                    <a href="#card-cuenta" class="quick-step-link"><span>03</span> Accesos</a>
+                    <a href="#card-equipos" class="quick-step-link"><span>04</span> Equipos</a>
+                </div>
+            </section>
+
+            <!-- Buscador inteligente de colaborador (Ingreso: buscar existente o crear nuevo · Egreso: buscar activo) -->
+            <section id="egreso-search-card" class="egreso-search-card is-ingreso-mode no-print">
+                <div class="egreso-search-top-row">
+                    <div class="egreso-search-head" style="margin-bottom:0;">
+                        <div class="egreso-search-icon" id="colab-search-icon" aria-hidden="true">
+                            <i class="fa-solid fa-user-check"></i>
+                        </div>
+                        <div>
+                            <h3 id="colab-search-titulo">Buscar colaborador en base de datos (o crear nuevo)</h3>
+                            <p id="colab-search-subtitulo">Si ya existe en BD (con o sin equipos), selecciónalo para traer sus datos; si no existe, completa el formulario abajo para crearlo</p>
+                        </div>
+                    </div>
+
+                    <div id="selector-tipo-egreso" class="egreso-kind-switch" role="group" aria-label="Tipo de salida o devolución" hidden>
+                        <button type="button" class="egreso-kind-btn active" data-parcial="0">
+                            <i class="fa-solid fa-user-xmark" aria-hidden="true"></i> Egreso definitivo
+                        </button>
+                        <button type="button" class="egreso-kind-btn" data-parcial="1" id="btn-egreso-parcial">
+                            <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Devolución / Cambio (sigue activo)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="search-autocomplete-wrap">
+                    <div class="search-input-box">
+                        <i class="fa-solid fa-magnifying-glass search-ico" aria-hidden="true"></i>
+                        <input type="text" id="buscar-colab-egreso" autocomplete="off" placeholder="Buscar por nombre, cédula (ej: V-12345678) o correo corporativo...">
+                        <button type="button" id="btn-ver-sin-equipos-ingreso" class="btn btn-sm btn-soft-blue btn-auto" title="Mostrar colaboradores activos sin equipos asignados">
+                            <i class="fa-solid fa-user-clock" aria-hidden="true"></i> Sin equipos
+                        </button>
+                        <button type="button" id="btn-ver-activos-egreso" class="btn btn-sm btn-outline btn-auto">
+                            Ver todos
+                        </button>
+                    </div>
+                    <div id="resultados-colab-egreso" class="autocomplete-dropdown" hidden></div>
+                </div>
+
+                <div id="colab-cargado-banner" class="colab-loaded-banner" hidden>
+                    <div class="colab-loaded-info">
+                        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                        <span id="colab-cargado-texto">Colaborador cargado desde la base de datos</span>
+                    </div>
+                    <div class="colab-loaded-actions">
+                        <button type="button" id="btn-egreso-rapido-banner" class="btn btn-sm btn-soft-rose btn-auto" hidden title="Marcar colaborador como egresado sin emitir PDF">
+                            <i class="fa-solid fa-user-minus" aria-hidden="true"></i> Egreso rápido (sin acta)
+                        </button>
+                        <button type="button" id="btn-desvincular-colab" class="btn btn-sm btn-outline btn-auto">
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i> <span id="btn-desvincular-colab-txt">Cambiar / Crear nuevo</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="egreso-manual-opt" id="wrap-egreso-manual-opt" style="display:none;">
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="toggle-egreso-manual">
+                        <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+                        <span class="toggle-text">Modo excepcional: el colaborador no existe en BD (llenar manualmente)</span>
+                    </label>
+                </div>
+            </section>
+
+            <main class="workspace-stack">
+                <section id="seccion-formulario" class="panel-formulario no-print">
+                    <form id="form-acta" novalidate>
+                        <!-- 01. Datos Corporativos (Ultra-limpio: logos vienen de Configuración) -->
+                        <article id="card-corporativo" class="card card-animate" style="--card-delay: 0ms;">
+                            <div class="card-head">
+                                <div class="card-title-group">
+                                    <span class="step-badge" aria-hidden="true">01</span>
+                                    <div>
+                                        <h3>Datos Corporativos y Emisión</h3>
+                                        <p class="card-subtitle">El logo por defecto, dominio y QR Wi-Fi se aplican automáticamente desde Configuración</p>
+                                    </div>
+                                </div>
+
+                                <div class="brand-assets-pill">
+                                    <div id="logo-mini-box" class="logo-mini-box" hidden>
+                                        <img id="logo-mini-img" alt="Logo predeterminado de la empresa">
+                                    </div>
+                                    <div id="activos-empresa-box" class="asset-summary-inline" aria-label="Estado de activos configurados">
+                                        <span id="activos-empresa-titulo" class="asset-summary-label">Activos</span>
+                                        <span class="asset-item"><span class="dot" id="dot-logo" aria-hidden="true"></span><span id="label-logo">Logo</span></span>
+                                        <span class="asset-item asset-item-qr"><span class="dot" id="dot-wifi" aria-hidden="true"></span><span id="label-wifi">Wi-Fi</span></span>
+                                        <span class="asset-item asset-item-qr"><span class="dot" id="dot-android" aria-hidden="true"></span><span id="label-android">Android</span></span>
+                                        <span class="asset-item asset-item-qr"><span class="dot" id="dot-ios" aria-hidden="true"></span><span id="label-ios">iOS</span></span>
+                                    </div>
+                                    <button type="button" id="btn-ir-config-empresas" class="link-config-btn" title="Configurar empresas, logos y sedes">
+                                        <i class="fa-solid fa-gear" aria-hidden="true"></i> Configurar
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="grid-4-clean">
+                                <div class="form-group">
+                                    <label for="empresa-select">Empresa emisora <span class="required-mark" aria-hidden="true">*</span></label>
+                                    <select id="empresa-select" aria-describedby="error-empresa-nombre"></select>
+                                    <span id="error-empresa-nombre" class="field-error" role="alert" hidden></span>
+                                </div>
+                                <div class="form-group">
+                                    <label for="sede-select">Sede / Ubicación</label>
+                                    <select id="sede-select"></select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="acta-fecha">Fecha del acta <span class="required-mark" aria-hidden="true">*</span></label>
+                                    <input type="date" id="acta-fecha" aria-describedby="error-acta-fecha">
+                                    <span id="error-acta-fecha" class="field-error" role="alert" hidden></span>
+                                </div>
+                                <div class="form-group">
+                                    <label for="responsable-ti-select">Responsable TI (Firma)</label>
+                                    <select id="responsable-ti-select"></select>
+                                </div>
+                            </div>
+                        </article>
+
+                        <!-- 02. Datos del Colaborador -->
+                        <article id="card-colaborador" class="card card-animate" style="--card-delay: 50ms;">
+                            <div class="card-head">
+                                <div class="card-title-group">
+                                    <span class="step-badge" aria-hidden="true">02</span>
+                                    <div>
+                                        <h3>Datos del Colaborador</h3>
+                                        <p class="card-subtitle">Información de la persona o departamento receptor del acta</p>
+                                    </div>
+                                </div>
+                                <span id="badge-identidad-bloqueada" class="locked-pill" hidden>
+                                    <i class="fa-solid fa-lock" aria-hidden="true"></i> Identidad verificada desde BD
+                                </span>
+                            </div>
+
+                            <!-- Alerta dinámica al detectar una cédula ya registrada en modo Ingreso -->
+                            <div id="alerta-cedula-existente" class="inline-notice-info" hidden>
+                                <span id="texto-cedula-existente"></span>
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                    <button type="button" id="btn-cargar-cedula-existente" class="btn btn-sm btn-primary-sm btn-auto">
+                                        <i class="fa-solid fa-user-check" aria-hidden="true"></i> Cargar sus datos
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Resumen de equipos actuales cuando se entrega equipo adicional a alguien activo -->
+                            <div id="banner-equipos-actuales-colab" class="colab-loaded-banner" style="margin-top:0;margin-bottom:16px;" hidden>
+                                <div class="colab-loaded-info">
+                                    <i class="fa-solid fa-laptop-file" aria-hidden="true"></i>
+                                    <span id="texto-equipos-actuales-colab"></span>
+                                </div>
+                                <button type="button" id="btn-desvincular-ingreso" class="btn btn-sm btn-outline btn-auto">
+                                    <i class="fa-solid fa-xmark" aria-hidden="true"></i> Desvincular
+                                </button>
+                            </div>
+
+                            <div class="grid-colab-primary">
+                                <div class="form-group">
+                                    <label for="colab-tipo">Tipo</label>
+                                    <select id="colab-tipo">
+                                        <option value="Persona">Persona</option>
+                                        <option value="Area">Área / Departamento</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="colab-nombre" id="label-colab-nombre">Nombre <span class="required-mark" aria-hidden="true">*</span></label>
+                                    <input type="text" id="colab-nombre" maxlength="120" placeholder="Ej: Ambar" required aria-describedby="error-colab-nombre">
+                                    <span id="error-colab-nombre" class="field-error" role="alert" hidden></span>
+                                </div>
+                                <div class="form-group" id="wrap-colab-apellido">
+                                    <label for="colab-apellido">Apellido <span class="required-mark" aria-hidden="true">*</span></label>
+                                    <input type="text" id="colab-apellido" maxlength="120" placeholder="Ej: Vegas" aria-describedby="error-colab-apellido">
+                                    <span id="error-colab-apellido" class="field-error" role="alert" hidden></span>
+                                </div>
+                                <div class="form-group" id="wrap-colab-cedula">
+                                    <label for="colab-cedula">Cédula / C.I. <span class="required-mark" aria-hidden="true">*</span></label>
+                                    <div class="cedula-input-group" id="cedula-input-group">
+                                        <select id="colab-cedula-prefijo" class="cedula-prefix-select" aria-label="Nacionalidad de cédula">
+                                            <option value="V">V-</option>
+                                            <option value="E">E-</option>
+                                        </select>
+                                        <input type="text" id="colab-cedula" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="off" placeholder="12345678" aria-describedby="error-colab-cedula">
+                                    </div>
+                                    <span id="error-colab-cedula" class="field-error" role="alert" hidden></span>
+                                </div>
+                            </div>
+
+                            <div class="grid-3" id="wrap-campos-persona">
+                                <div class="form-group">
+                                    <label for="colab-cargo">Cargo</label>
+                                    <input type="text" id="colab-cargo" maxlength="120" placeholder="Ej: Analista de Operaciones">
+                                </div>
+                                <div class="form-group">
+                                    <label for="colab-supervisor">Supervisor directo <span class="label-optional">(de BD)</span></label>
+                                    <div class="supervisor-picker-wrap" id="wrap-supervisor-picker">
+                                        <div id="colab-supervisor-chip" class="supervisor-selected-chip" hidden>
+                                            <span class="sup-chip-label">
+                                                <i class="fa-solid fa-user-tie" aria-hidden="true"></i>
+                                                <span id="colab-supervisor-chip-text"></span>
+                                            </span>
+                                            <button type="button" id="btn-quitar-supervisor" class="sup-chip-clear" title="Quitar supervisor seleccionado" aria-label="Quitar supervisor seleccionado">
+                                                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                        <div class="search-input-box" id="colab-supervisor-search-box">
+                                            <i class="fa-solid fa-magnifying-glass search-ico" aria-hidden="true"></i>
+                                            <input type="text" id="colab-supervisor" maxlength="120" autocomplete="off" placeholder="Buscar empleado activo...">
+                                        </div>
+                                        <div id="resultados-supervisor" class="autocomplete-dropdown" hidden></div>
+                                    </div>
+                                </div>
+                                <div class="form-group" id="wrap-motivo-egreso-inline" style="display: none;">
+                                    <label for="motivo-egreso">Motivo de egreso</label>
+                                    <select id="motivo-egreso"></select>
+                                </div>
+                            </div>
+
+                            <div class="form-group slide-reveal" id="wrap-motivo-otro" style="display: none;">
+                                <label for="motivo-egreso-otro">Especificar motivo de egreso <span class="required-mark" aria-hidden="true">*</span></label>
+                                <input type="text" id="motivo-egreso-otro" maxlength="160" placeholder="Detalle brevemente el motivo de egreso" aria-describedby="error-motivo-egreso-otro">
+                                <span id="error-motivo-egreso-otro" class="field-error" role="alert" hidden></span>
+                            </div>
+                        </article>
+
+                        <!-- 03. Hoja de Bienvenida / Baja de Accesos -->
+                        <article id="card-cuenta" class="card card-animate" style="--card-delay: 100ms;">
+                            <div class="card-head">
+                                <div class="card-title-group">
+                                    <span class="step-badge" aria-hidden="true">03</span>
+                                    <div>
+                                        <h3 id="titulo-seccion-cuenta">Hoja de Bienvenida y Accesos Corporativos</h3>
+                                        <p class="card-subtitle" id="subtitulo-seccion-cuenta">Credenciales iniciales, acceso Wi-Fi y configuración de Authenticator</p>
+                                    </div>
+                                </div>
+
+                                <label class="toggle-switch" id="wrap-incluir-bienvenida">
+                                    <input type="checkbox" id="incluir-bienvenida" checked>
+                                    <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+                                    <span class="toggle-text">Incluir Hoja de Bienvenida</span>
+                                </label>
+
+                                <label class="toggle-switch" id="wrap-incluir-cuenta" style="display: none;">
+                                    <input type="checkbox" id="incluir-cuenta" checked>
+                                    <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+                                    <span class="toggle-text">Incluir revocación de accesos</span>
+                                </label>
+                            </div>
+
+                            <div id="seccion-cuenta" class="card-collapsible-body">
+                                <div id="alerta-dominio-empresa" class="inline-notice-warn" hidden>
+                                    <span><i class="fa-solid fa-circle-info"></i> Esta empresa aún no tiene un dominio de correo configurado para auto-sugerir direcciones.</span>
+                                    <button type="button" id="btn-config-dominio-rapido" class="btn btn-sm btn-outline btn-auto">Configurar dominio</button>
+                                </div>
+                                <div class="grid-2">
+                                    <div class="form-group">
+                                        <label for="colab-correo">
+                                            Correo corporativo
+                                            <span class="label-optional" id="hint-correo-auto">(sugerido automáticamente)</span>
+                                        </label>
+                                        <input type="text" id="colab-correo" maxlength="160" placeholder="nombre@empresa.com" aria-describedby="error-colab-correo">
+                                        <span id="error-colab-correo" class="field-error" role="alert" hidden></span>
+                                    </div>
+                                    <div class="form-group" id="wrap-clave-temporal">
+                                        <label for="colab-clave">Clave temporal de primer ingreso <span class="label-optional">(no se guarda en BD)</span></label>
+                                        <div class="password-input-wrap">
+                                            <input type="text" id="colab-clave" maxlength="64" placeholder="Ej: Temp123*" aria-describedby="error-colab-clave">
+                                            <button type="button" id="btn-toggle-clave" class="btn-icon-inline" aria-label="Ocultar clave temporal" title="Mostrar u ocultar clave temporal">
+                                                <i id="icon-toggle-clave" class="fa-regular fa-eye-slash" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                        <span id="error-colab-clave" class="field-error" role="alert" hidden></span>
+                                    </div>
+                                    <div class="form-group checkbox-inline-align" id="wrap-accesos-egreso" style="display: none;">
+                                        <label class="toggle-switch toggle-switch-card">
+                                            <input type="checkbox" id="accesos-revocados" checked>
+                                            <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+                                            <span class="toggle-text">Confirmar revocación de credenciales corporativas y acceso Wi-Fi</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </article>
+
+                        <!-- 04. Equipos (Hardware) y Observaciones -->
+                        <article id="card-equipos" class="card card-animate" style="--card-delay: 150ms;">
+                            <div class="card-head">
+                                <div class="card-title-group">
+                                    <span class="step-badge" aria-hidden="true">04</span>
+                                    <div>
+                                        <div class="title-with-pill">
+                                            <h3 id="titulo-seccion-equipos">Equipos a Entregar (Hardware)</h3>
+                                            <span id="contador-equipos" class="count-pill">1 equipo</span>
+                                        </div>
+                                        <p class="card-subtitle" id="subtitulo-seccion-equipos">Asigna equipos disponibles del inventario o registra activos nuevos</p>
+                                    </div>
+                                </div>
+
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="incluir-equipos" checked>
+                                    <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+                                    <span class="toggle-text" id="label-incluir-equipos">Incluir Acta de Entrega</span>
+                                </label>
+                            </div>
+
+                            <div id="seccion-equipos" class="card-collapsible-body">
+                                <div id="lista-equipos-editor" class="equipos-editor"></div>
+
+                                <div class="equipos-toolbar-actions">
+                                    <button type="button" id="btn-agregar-equipo" class="btn btn-dashed btn-auto">
+                                        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                                        <span>Nuevo equipo</span>
+                                    </button>
+                                    <div class="stock-picker-wrap" id="wrap-stock-picker">
+                                        <button type="button" id="btn-abrir-stock" class="btn btn-outline btn-auto">
+                                            <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i>
+                                            <span>Seleccionar del inventario</span>
+                                        </button>
+                                        <div id="stock-picker-dropdown" class="stock-picker-dropdown" hidden>
+                                            <input type="text" id="stock-picker-search" placeholder="Filtrar disponibles por serial, marca o modelo...">
+                                            <div id="stock-picker-list" class="stock-picker-list"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="obs-divider" id="wrap-observaciones">
+                                <label for="acta-observaciones" class="obs-label" id="label-observaciones">
+                                    Observaciones <span class="label-optional" id="hint-observaciones">(opcional — visible en el Acta de Entrega)</span>
+                                </label>
+                                <textarea id="acta-observaciones" rows="2" maxlength="1000" placeholder="Notas adicionales, cargador, mouse o accesorios incluidos en la entrega..." aria-describedby="error-acta-observaciones"></textarea>
+                                <span id="error-acta-observaciones" class="field-error" role="alert" hidden></span>
+                            </div>
+                        </article>
+
+                        <!-- Barra de acciones principal -->
+                        <div class="form-action-bar">
+                            <div class="action-bar-summary">
+                                <span class="summary-dot" aria-hidden="true"></span>
+                                <span id="form-summary-text">Acta de Ingreso · 2 secciones activas</span>
+                                <span id="badge-acta-guardada" class="saved-code-badge" hidden></span>
+                            </div>
+                            <div class="action-bar-buttons">
+                                <button type="button" id="btn-continuar-reemplazo" class="btn btn-soft-green btn-auto" hidden>
+                                    <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+                                    <span>Entregar reemplazo</span>
+                                </button>
+                                <button type="submit" id="btn-generar-preview" class="btn btn-outline btn-auto btn-lg-outline">
+                                    <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                                    <span>Vista Previa</span>
+                                </button>
+                                <button type="button" id="btn-guardar-acta" class="btn btn-dark btn-auto">
+                                    <i class="fa-solid fa-database" aria-hidden="true"></i>
+                                    <span>Guardar Acta</span>
+                                </button>
+                                <button type="button" id="btn-pdf-form" class="btn btn-primary-lg btn-auto">
+                                    <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+                                    <span>Guardar y Descargar PDF</span>
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Paso 2: Vista Previa del Documento -->
+                <section id="seccion-preview" class="panel-preview" aria-label="Vista previa del documento">
+                    <div id="preview-placeholder" class="preview-placeholder no-print">
+                        <div class="preview-placeholder-icon" aria-hidden="true">
+                            <i class="fa-regular fa-file-lines"></i>
+                        </div>
+                        <h2>Vista previa lista cuando tú lo estés</h2>
+                        <p>Completa los datos y pulsa <strong>Vista Previa</strong> o <strong>Guardar y Descargar PDF</strong> para generar el acta, registrar la asignación en MySQL e imprimir o descargar.</p>
+                    </div>
+
+                    <div id="preview-contenido" hidden>
+                        <div class="preview-toolbar no-print">
+                            <div class="preview-toolbar-top">
+                                <div class="preview-status">
+                                    <span class="badge-live">
+                                        <span class="live-dot" aria-hidden="true"></span>
+                                        Vista previa activa
+                                    </span>
+                                    <span id="preview-meta" class="preview-meta">Acta de Ingreso</span>
+                                </div>
+                                <div class="preview-actions">
+                                    <button type="button" id="btn-volver-form" class="btn btn-sm btn-outline">
+                                        <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                                        <span>Editar</span>
+                                    </button>
+                                    <button type="button" id="btn-imprimir-preview" class="btn btn-sm btn-outline">
+                                        <i class="fa-solid fa-print" aria-hidden="true"></i>
+                                        <span>Imprimir</span>
+                                    </button>
+                                    <button type="button" id="btn-pdf-preview" class="btn btn-sm btn-pdf">
+                                        <i class="fa-solid fa-download" aria-hidden="true"></i>
+                                        <span>Descargar PDF</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <nav id="preview-nav" class="preview-nav" aria-label="Navegación rápida de páginas" hidden></nav>
+                        </div>
+
+                        <div id="acta-preview" class="preview-canvas" aria-live="polite"></div>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <!-- ================================================================
+             VISTA 2: HISTORIAL DE ACTAS
+             ================================================================ -->
+        <section id="view-historial" class="app-view no-print" hidden>
+            <div class="card">
+                <div class="section-toolbar">
+                    <div>
+                        <h2 class="view-heading">Historial de Actas Emitidas</h2>
+                        <p class="card-subtitle">Consulta, reimprime o descarga el PDF de cualquier acta de ingreso o egreso registrada</p>
+                    </div>
+                    <button type="button" id="btn-export-hist-xlsx" class="btn btn-excel btn-auto">
+                        <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Exportar Excel (.xlsx)
+                    </button>
+                </div>
+
+                <div class="filters-bar">
+                    <div class="search-input-box flex-1">
+                        <i class="fa-solid fa-magnifying-glass search-ico" aria-hidden="true"></i>
+                        <input type="text" id="hist-buscar" placeholder="Buscar por código (ING-2026...), colaborador, cédula o correo...">
+                    </div>
+                    <select id="hist-filtro-empresa" class="filter-select"></select>
+                    <div class="filter-pills">
+                        <button type="button" class="filter-pill hist-tipo-pill active" data-tipo="todos">Todas</button>
+                        <button type="button" class="filter-pill hist-tipo-pill" data-tipo="ingreso">Ingresos</button>
+                        <button type="button" class="filter-pill hist-tipo-pill" data-tipo="egreso">Egresos</button>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Código</th>
+                                <th>Tipo</th>
+                                <th>Fecha</th>
+                                <th>Colaborador</th>
+                                <th>Empresa / Sede</th>
+                                <th>Equipos</th>
+                                <th class="th-right th-actions-sticky">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="hist-tbody"></tbody>
+                    </table>
+                </div>
+                <div id="hist-pagination" class="pagination-host" hidden></div>
+            </div>
+        </section>
+
+        <!-- ================================================================
+             VISTA 3: INVENTARIO Y COLABORADORES
+             ================================================================ -->
+        <section id="view-inventario" class="app-view no-print" hidden>
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <span class="kpi-icon kpi-blue"><i class="fa-solid fa-users"></i></span>
+                    <div>
+                        <div class="kpi-val" id="kpi-colabs-activos">0</div>
+                        <div class="kpi-label">Colaboradores activos</div>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-icon kpi-green"><i class="fa-solid fa-box-open"></i></span>
+                    <div>
+                        <div class="kpi-val" id="kpi-eq-disponibles">0</div>
+                        <div class="kpi-label">Equipos disponibles</div>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-icon kpi-indigo"><i class="fa-solid fa-laptop-code"></i></span>
+                    <div>
+                        <div class="kpi-val" id="kpi-eq-asignados">0</div>
+                        <div class="kpi-label">Equipos asignados</div>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-icon kpi-slate"><i class="fa-solid fa-file-lines"></i></span>
+                    <div>
+                        <div class="kpi-val" id="kpi-total-actas">0</div>
+                        <div class="kpi-label">Actas registradas</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="section-toolbar">
+                    <div class="subtab-pills">
+                        <button type="button" class="subtab-btn inv-subtab-btn active" data-inv-tab="equipos">
+                            <i class="fa-solid fa-laptop"></i> Equipos (Hardware)
+                        </button>
+                        <button type="button" class="subtab-btn inv-subtab-btn" data-inv-tab="colaboradores">
+                            <i class="fa-solid fa-id-badge"></i> Colaboradores
+                        </button>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button type="button" id="btn-export-inv-xlsx" class="btn btn-excel btn-auto">
+                            <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Exportar Excel (.xlsx)
+                        </button>
+                        <button type="button" id="btn-nuevo-equipo-inv" class="btn btn-primary-sm btn-auto">
+                            <i class="fa-solid fa-plus"></i> Registrar equipo
+                        </button>
+                    </div>
+                </div>
+
+                <div class="filters-bar">
+                    <div class="search-input-box flex-1">
+                        <i class="fa-solid fa-magnifying-glass search-ico" aria-hidden="true"></i>
+                        <input type="text" id="inv-buscar" placeholder="Buscar por serial, marca, modelo, colaborador o cédula...">
+                    </div>
+                </div>
+
+                <!-- Subpanel Equipos -->
+                <div id="inv-panel-equipos">
+                    <div class="filter-pills" style="margin-bottom: 14px;">
+                        <button type="button" class="filter-pill inv-eq-pill active" data-estado="todos">Todos</button>
+                        <button type="button" class="filter-pill inv-eq-pill" data-estado="disponible">Disponibles</button>
+                        <button type="button" class="filter-pill inv-eq-pill" data-estado="asignado">Asignados</button>
+                        <button type="button" class="filter-pill inv-eq-pill" data-estado="en_reparacion">En reparación</button>
+                        <button type="button" class="filter-pill inv-eq-pill" data-estado="baja">Baja</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Tipo</th>
+                                    <th>Marca / Modelo</th>
+                                    <th>Serial</th>
+                                    <th>Estado</th>
+                                    <th>Traza / Uso</th>
+                                    <th>Asignado a</th>
+                                    <th class="th-right th-actions-sticky">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inv-eq-tbody"></tbody>
+                        </table>
+                    </div>
+                    <div id="inv-eq-pagination" class="pagination-host" hidden></div>
+                </div>
+
+                <!-- Subpanel Colaboradores -->
+                <div id="inv-panel-colaboradores" hidden>
+                    <div class="filter-pills" style="margin-bottom: 14px;">
+                        <button type="button" class="filter-pill inv-col-pill active" data-estado="activo">Activos</button>
+                        <button type="button" class="filter-pill inv-col-pill" data-estado="egresado">Egresados</button>
+                        <button type="button" class="filter-pill inv-col-pill" data-estado="todos">Todos</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table data-table-colabs">
+                            <thead>
+                                <tr>
+                                    <th>Colaborador</th>
+                                    <th>Empresa / Sede</th>
+                                    <th>Equipos asignados</th>
+                                    <th>Estado</th>
+                                    <th class="th-right th-actions-sticky">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inv-col-tbody"></tbody>
+                        </table>
+                    </div>
+                    <div id="inv-col-pagination" class="pagination-host" hidden></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================
+             VISTA 4: CONFIGURACIÓN (EMPRESAS/LOGOS, SEDES, RESPONSABLES, QRS)
+             ================================================================ -->
+        <section id="view-config" class="app-view no-print" hidden>
+            <div class="card">
+                <div class="config-subtabs" role="tablist">
+                    <button type="button" class="subtab-btn cfg-subtab-btn active" data-cfg-tab="empresas">
+                        <i class="fa-solid fa-building"></i> Empresas y Logos
+                    </button>
+                    <button type="button" class="subtab-btn cfg-subtab-btn" data-cfg-tab="sedes">
+                        <i class="fa-solid fa-location-dot"></i> Sedes
+                    </button>
+                    <button type="button" class="subtab-btn cfg-subtab-btn" data-cfg-tab="responsables">
+                        <i class="fa-solid fa-user-shield"></i> Responsables TI
+                    </button>
+                    <button type="button" class="subtab-btn cfg-subtab-btn" data-cfg-tab="global">
+                        <i class="fa-solid fa-qrcode"></i> QRs Globales
+                    </button>
+                    <button type="button" class="subtab-btn cfg-subtab-btn" data-cfg-tab="catalogos">
+                        <i class="fa-solid fa-list-check"></i> Catálogos
+                    </button>
+                </div>
+
+                <div id="config-panel-body" class="config-panel-body"></div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Modal reutilizable para edición y visualización -->
+    <div id="modal-app" class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="modal-app-title">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 id="modal-app-title">Detalle</h3>
+                <button type="button" class="modal-close-btn" data-close-modal aria-label="Cerrar ventana">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="modal-app-body" class="modal-body"></div>
+        </div>
+    </div>
+
+    <!-- Modal Poka-Yoke de confirmación explícita -->
+    <div id="modal-confirm" class="modal-backdrop modal-confirm-layer no-print" hidden role="alertdialog" aria-modal="true">
+        <div id="modal-confirm-box" class="modal-dialog modal-confirm-dialog"></div>
+    </div>
+
+    <div id="toast-container" class="toast-container no-print" role="status" aria-live="polite" aria-atomic="false"></div>
+
+    <script type="module" src="app.js?v=20261211c"></script>
+</body>
+
+</html>
