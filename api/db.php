@@ -70,6 +70,55 @@ function get_json_body(): array
     return $decoded;
 }
 
+function normalizar_correo_opcional(mixed $raw): ?string
+{
+    if ($raw === null) {
+        return null;
+    }
+    $limpio = strtolower(trim((string) $raw));
+    return $limpio !== '' ? $limpio : null;
+}
+
+function validar_correo_opcional(?string $correo): void
+{
+    if ($correo === null) {
+        return;
+    }
+    if (mb_strlen($correo, 'UTF-8') > 160 || filter_var($correo, FILTER_VALIDATE_EMAIL) === false) {
+        json_error('El formato del correo corporativo no es válido (ej: usuario@empresa.com).', 400);
+    }
+}
+
+function columna_correo_admite_null(PDO $pdo): bool
+{
+    static $admiteNull = null;
+    if ($admiteNull !== null) {
+        return $admiteNull;
+    }
+    try {
+        $stmt = $pdo->query(
+            "SELECT IS_NULLABLE
+             FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE()
+               AND TABLE_NAME = 'colaboradores'
+               AND COLUMN_NAME = 'correo_corporativo'
+             LIMIT 1"
+        );
+        $admiteNull = strtoupper((string) $stmt->fetchColumn()) === 'YES';
+    } catch (Throwable) {
+        $admiteNull = false;
+    }
+    return $admiteNull;
+}
+
+function valor_correo_para_bd(PDO $pdo, ?string $correo): ?string
+{
+    if ($correo !== null && $correo !== '') {
+        return $correo;
+    }
+    return columna_correo_admite_null($pdo) ? null : '';
+}
+
 function slug_codigo(string $texto): string
 {
     $norm = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $texto);

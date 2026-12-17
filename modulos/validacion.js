@@ -19,6 +19,12 @@ export function esTipoSerializable(tipo = '') {
     return TIPOS_EQUIPO_SERIALIZABLES.includes(String(tipo || '').trim().toLowerCase());
 }
 
+export function esCorreoValido(correo = '') {
+    const limpio = String(correo || '').trim();
+    if (!limpio) return true;
+    return EMAIL_REGEX.test(limpio);
+}
+
 export function dividirCedulaVE(cedula = '') {
     const limpio = String(cedula || '').trim().toUpperCase();
     const match = limpio.match(/^([VE])[\s-]*(.*)$/);
@@ -53,6 +59,83 @@ export function tieneIncidenciaDevolucion(datos) {
         const cond = String(eq.condicion || '').trim().toLowerCase();
         return cond !== '' && cond !== 'buen estado';
     });
+}
+
+/**
+ * Valida los datos del colaborador para registro directo en BD (sin equipos ni acta PDF).
+ */
+export function validarSoloColaborador(datos) {
+    const errores = [];
+    const esPersona = datos.tipoColaborador === 'Persona';
+
+    if (!String(datos.empresaNombre || '').trim() || !datos.empresaDbId) {
+        errores.push({
+            campo: 'empresa-nombre',
+            mensaje: 'Selecciona una empresa emisora válida.'
+        });
+    }
+
+    const fechaStr = String(datos.fecha || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
+        errores.push({
+            campo: 'acta-fecha',
+            mensaje: 'Selecciona una fecha válida.'
+        });
+    } else {
+        const [y, m, d] = fechaStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        if (y < 1000 || y > 9999 || dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
+            errores.push({
+                campo: 'acta-fecha',
+                mensaje: 'La fecha no es una fecha calendario válida.'
+            });
+        }
+    }
+
+    if (!String(datos.nombre || '').trim()) {
+        errores.push({
+            campo: 'colab-nombre',
+            mensaje: esPersona
+                ? 'Ingresa el nombre del colaborador.'
+                : 'Ingresa el nombre del área o departamento.'
+        });
+    }
+
+    if (esPersona) {
+        if (!String(datos.apellido || '').trim()) {
+            errores.push({
+                campo: 'colab-apellido',
+                mensaje: 'Ingresa el apellido del colaborador.'
+            });
+        }
+
+        const cedulaLimpia = String(datos.cedula || '').trim().toUpperCase();
+        if (!cedulaLimpia) {
+            errores.push({
+                campo: 'colab-cedula',
+                mensaje: 'Ingresa el número de cédula (solo números, entre 6 y 10 dígitos).'
+            });
+        } else if (!CEDULA_VE_REGEX.test(cedulaLimpia)) {
+            errores.push({
+                campo: 'colab-cedula',
+                mensaje: 'La cédula debe tener entre 6 y 10 dígitos numéricos (ej: V-12345678).'
+            });
+        }
+    }
+
+    const correoLimpio = String(datos.correo || '').trim();
+    if (correoLimpio && !EMAIL_REGEX.test(correoLimpio)) {
+        errores.push({
+            campo: 'colab-correo',
+            mensaje: 'Ingresa un correo electrónico corporativo válido (ej: usuario@empresa.com).'
+        });
+    }
+
+    return {
+        valido: errores.length === 0,
+        errores,
+        primerError: errores[0] || null
+    };
 }
 
 /**
@@ -142,22 +225,18 @@ export function validarEstadoActa(datos, { hayColaboradoresActivos = false } = {
         });
     }
 
-    const requiereCredencialesIngreso = !esEgreso && Boolean(datos.incluirBienvenida);
+    // Correo corporativo opcional: solo se valida el formato cuando se proporciona.
+    // En Hoja de Bienvenida de Ingreso, la clave temporal solo se exige si hay correo corporativo.
     const correoLimpio = String(datos.correo || '').trim();
+    if (correoLimpio && !EMAIL_REGEX.test(correoLimpio)) {
+        errores.push({
+            campo: 'colab-correo',
+            mensaje: 'Ingresa un correo electrónico corporativo válido (ej: usuario@empresa.com).'
+        });
+    }
 
-    if (requiereCredencialesIngreso) {
-        if (!correoLimpio) {
-            errores.push({
-                campo: 'colab-correo',
-                mensaje: 'Ingresa el correo corporativo del colaborador.'
-            });
-        } else if (!EMAIL_REGEX.test(correoLimpio)) {
-            errores.push({
-                campo: 'colab-correo',
-                mensaje: 'Ingresa un correo electrónico corporativo válido (ej: usuario@empresa.com).'
-            });
-        }
-
+    const requiereClaveIngreso = !esEgreso && Boolean(datos.incluirBienvenida) && Boolean(correoLimpio);
+    if (requiereClaveIngreso) {
         const clave = String(datos.claveTemporal || '');
         if (clave.trim().length < 4) {
             errores.push({
@@ -165,11 +244,6 @@ export function validarEstadoActa(datos, { hayColaboradoresActivos = false } = {
                 mensaje: 'Ingresa la clave temporal de primer ingreso (mínimo 4 caracteres).'
             });
         }
-    } else if (esEgreso && datos.incluirCuenta && correoLimpio && !EMAIL_REGEX.test(correoLimpio)) {
-        errores.push({
-            campo: 'colab-correo',
-            mensaje: 'El formato del correo corporativo no es válido.'
-        });
     }
 
     // Validación estricta de equipos

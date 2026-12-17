@@ -2,7 +2,7 @@
 import { listarActas, obtenerActa, anularActaBd, construirUrlExportXlsx } from './api.js';
 import { obtenerEmpresasConfiguradas } from './estado.js';
 import { escaparHtml, formatearFechaActa } from './formato.js';
-import { construirPaginasActaDetalladas } from './plantillas.js?v=20261211c';
+import { construirPaginasActaDetalladas } from './plantillas.js?v=20261217a';
 import { exportarActaPdf } from './exportador.js';
 import { mostrarToast } from './ui_toast.js';
 import { confirmarAccionPokaYoke } from './ui_confirm.js';

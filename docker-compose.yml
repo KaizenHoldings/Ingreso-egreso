@@ -54,6 +54,7 @@ services:
       - ./database/import_empleados_activos.sql:/docker-entrypoint-initdb.d/06-import_empleados_activos.sql:ro
       - ./database/import_equipos_asignaciones.sql:/docker-entrypoint-initdb.d/07-import_equipos_asignaciones.sql:ro
       - ./database/migration_solo_inventario.sql:/docker-entrypoint-initdb.d/08-migration_solo_inventario.sql:ro
+      - ./database/migration_correo_opcional.sql:/docker-entrypoint-initdb.d/09-migration_correo_opcional.sql:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s

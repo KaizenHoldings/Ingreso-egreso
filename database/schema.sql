@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS colaboradores (
     cargo VARCHAR(120) NOT NULL DEFAULT '',
     supervisor_id INT NULL,
     supervisor VARCHAR(120) NOT NULL DEFAULT '',
-    correo_corporativo VARCHAR(160) NOT NULL DEFAULT '',
+    correo_corporativo VARCHAR(160) NULL DEFAULT NULL,
     empresa_id INT NULL,
     sede_id INT NULL,
     estado ENUM('activo', 'egresado') NOT NULL DEFAULT 'activo',

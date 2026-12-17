@@ -136,6 +136,41 @@ export function construirPaginaBienvenida(datos) {
     const wifiQrSrc = datos.wifiQr || '';
     const androidQrSrc = datos.androidQr ?? globalAuth.androidQr ?? '';
     const iosQrSrc = datos.iosQr ?? globalAuth.iosQr ?? '';
+    const correoLimpio = String(datos.correo || '').trim();
+    const claveLimpia = String(datos.claveTemporal || '').trim();
+    const tieneCorreo = correoLimpio !== '';
+
+    const bloqueClaveTemporal = tieneCorreo
+        ? `
+            <div style="font-size: 9.5px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 4px;">
+                CLAVE TEMPORAL DE PRIMER INGRESO
+            </div>
+            <div style="background: #ffffff; border: 1.5px solid #93c5fd; border-radius: 6px; padding: 5px 10px; font-family: 'Courier New', Courier, monospace; font-size: 13.5px; font-weight: 700; color: #1e40af; word-break: break-all;">
+                ${escaparHtml(claveLimpia || 'N/A')}
+            </div>
+        `
+        : `
+            <div style="font-size: 9.5px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 4px;">
+                ESTADO DE CUENTA CORPORATIVA
+            </div>
+            <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 6px; padding: 5px 10px; font-size: 12px; color: #64748b;">
+                Sin correo corporativo asignado
+            </div>
+        `;
+
+    const bloqueAvisoOutlook = tieneCorreo
+        ? `
+                <!-- 3. Mensaje instructivo destacado (Outlook + cambio obligatorio de clave) -->
+                <div style="background: #fffbeb; border: 1.5px solid #f59e0b; border-left: 9px solid #f59e0b; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px;">
+                    <div style="font-size: 11.5px; font-weight: 700; color: #92400e; margin-bottom: 4px;">
+                        IMPORTANTE: PRIMER INICIO DE SESIÓN EN OUTLOOK
+                    </div>
+                    <p style="margin: 0; font-size: 11px; color: #78350f; line-height: 1.42;">
+                        Para activar su cuenta corporativa, ingrese a Microsoft Outlook (web o aplicación de escritorio) utilizando su correo y la clave temporal indicada arriba. Por políticas de seguridad, deberá cambiar esta clave obligatoriamente al iniciar sesión por primera vez.
+                    </p>
+                </div>
+        `
+        : '';
 
     const bloqueLogo = logoSrc
         ? `<img src="${escaparHtml(logoSrc)}" alt="Logo de ${escaparHtml(empresaNombre)}" style="max-width: 210px; max-height: 70px; object-fit: contain; display: block;">`
@@ -211,31 +246,18 @@ export function construirPaginaBienvenida(datos) {
                                 <div style="font-size: 9.5px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 3px;">
                                     CORREO ELECTRÓNICO CORPORATIVO
                                 </div>
-                                <div style="font-size: 12.5px; color: #0f172a; word-break: break-all;">
-                                    ${escaparHtml(datos.correo || 'Sin especificar')}
+                                <div style="font-size: 12.5px; color: ${tieneCorreo ? '#0f172a' : '#64748b'}; ${tieneCorreo ? '' : 'font-style: italic;'} word-break: break-all;">
+                                    ${escaparHtml(tieneCorreo ? correoLimpio : 'No asignado')}
                                 </div>
                             </td>
                             <td style="vertical-align: top; padding: 0;">
-                                <div style="font-size: 9.5px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 4px;">
-                                    CLAVE TEMPORAL DE PRIMER INGRESO
-                                </div>
-                                <div style="background: #ffffff; border: 1.5px solid #93c5fd; border-radius: 6px; padding: 5px 10px; font-family: 'Courier New', Courier, monospace; font-size: 13.5px; font-weight: 700; color: #1e40af; word-break: break-all;">
-                                    ${escaparHtml(datos.claveTemporal || 'N/A')}
-                                </div>
+                                ${bloqueClaveTemporal}
                             </td>
                         </tr>
                     </table>
                 </div>
 
-                <!-- 3. Mensaje instructivo destacado (Outlook + cambio obligatorio de clave) -->
-                <div style="background: #fffbeb; border: 1.5px solid #f59e0b; border-left: 9px solid #f59e0b; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px;">
-                    <div style="font-size: 11.5px; font-weight: 700; color: #92400e; margin-bottom: 4px;">
-                        IMPORTANTE: PRIMER INICIO DE SESIÓN EN OUTLOOK
-                    </div>
-                    <p style="margin: 0; font-size: 11px; color: #78350f; line-height: 1.42;">
-                        Para activar su cuenta corporativa, ingrese a Microsoft Outlook (web o aplicación de escritorio) utilizando su correo y la clave temporal indicada arriba. Por políticas de seguridad, deberá cambiar esta clave obligatoriamente al iniciar sesión por primera vez.
-                    </p>
-                </div>
+                ${bloqueAvisoOutlook}
 
                 <!-- 4. Sección de códigos QR (Wi-Fi + Authenticator Android / iOS) -->
                 <div style="margin-bottom: 10px;">

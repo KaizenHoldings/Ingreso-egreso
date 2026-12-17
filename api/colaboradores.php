@@ -201,13 +201,13 @@ if ($method === 'GET') {
     }
 
     if ($q !== '') {
-        // Búsqueda multi-palabra: "Adenis Castillo" encuentra "Adenis Alexander Castillo Hidalgo"
+        // Búsqueda multi-palabra independiente del orden (insensible a mayúsculas/acentos con utf8mb4_unicode_ci)
         $tokens = preg_split('/\s+/', $q) ?: [$q];
-        $tokens = array_values(array_filter(array_slice($tokens, 0, 5), static fn($t) => $t !== ''));
+        $tokens = array_values(array_filter(array_slice($tokens, 0, 8), static fn($t) => $t !== ''));
         foreach ($tokens as $tok) {
             $like = '%' . $tok . '%';
-            $where[] = "(CONCAT_WS(' ', c.nombre, c.apellido) LIKE ? OR c.cedula LIKE ? OR c.correo_corporativo LIKE ? OR c.cargo LIKE ? OR e.nombre LIKE ?)";
-            array_push($params, $like, $like, $like, $like, $like);
+            $where[] = "(CONCAT_WS(' ', c.nombre, c.apellido) LIKE ? OR c.cedula LIKE ? OR c.correo_corporativo LIKE ? OR c.cargo LIKE ? OR e.nombre LIKE ? OR s.nombre LIKE ?)";
+            array_push($params, $like, $like, $like, $like, $like, $like);
         }
     }
 
@@ -216,7 +216,7 @@ if ($method === 'GET') {
     if ($limitSolicitado > 0) {
         $limit = max(10, min(2000, $limitSolicitado));
     } else {
-        $limit = $q !== '' ? 50 : 1000;
+        $limit = $q !== '' ? 250 : 1000;
     }
 
     $sql = "SELECT c.*,
@@ -324,10 +324,16 @@ if ($method === 'POST') {
     $supResuelto = resolver_supervisor_desde_bd($pdo, $supervisorIdRaw, $id);
     $supervisorId = $supResuelto['id'];
     $supervisor = $supResuelto['nombre'];
-    $correo = strtolower(trim((string) ($input['correo_corporativo'] ?? '')));
+    $correo = normalizar_correo_opcional($input['correo_corporativo'] ?? null);
+    validar_correo_opcional($correo);
+    $correoDb = valor_correo_para_bd($pdo, $correo);
     $empresaId = !empty($input['empresa_id']) ? (int) $input['empresa_id'] : null;
     $sedeId = !empty($input['sede_id']) ? (int) $input['sede_id'] : null;
     $estado = ($input['estado'] ?? 'activo') === 'egresado' ? 'egresado' : 'activo';
+    $fechaIngresoIn = trim((string) ($input['fecha_ingreso'] ?? ''));
+    if ($fechaIngresoIn !== '') {
+        validar_fecha_razonable_colab($fechaIngresoIn, 'fecha de ingreso');
+    }
 
     if ($nombre === '') {
         json_error('El nombre del colaborador es obligatorio.', 400);
@@ -398,19 +404,35 @@ if ($method === 'POST') {
             $fechaEgresoFinal = null;
         }
 
+        $fechaIngresoFinal = $fechaIngresoIn !== ''
+            ? $fechaIngresoIn
+            : (!empty($actual['fecha_ingreso']) ? (string) $actual['fecha_ingreso'] : null);
+
         $upd = $pdo->prepare(
             'UPDATE colaboradores
-             SET tipo = ?, nombre = ?, apellido = ?, cedula = ?, cargo = ?, supervisor_id = ?, supervisor = ?, correo_corporativo = ?, empresa_id = ?, sede_id = ?, estado = ?, fecha_egreso = ?
+             SET tipo = ?, nombre = ?, apellido = ?, cedula = ?, cargo = ?, supervisor_id = ?, supervisor = ?, correo_corporativo = ?, empresa_id = ?, sede_id = ?, estado = ?, fecha_ingreso = ?, fecha_egreso = ?
              WHERE id = ?'
         );
-        $upd->execute([$tipo, $nombre, $apellido, $cedula, $cargo, $supervisorId, $supervisor, $correo, $empresaId, $sedeId, $estadoFinal, $fechaEgresoFinal, $id]);
+        $upd->execute([$tipo, $nombre, $apellido, $cedula, $cargo, $supervisorId, $supervisor, $correoDb, $empresaId, $sedeId, $estadoFinal, $fechaIngresoFinal, $fechaEgresoFinal, $id]);
         $targetId = $id;
     } else {
+        $fechaIngresoFinal = $fechaIngresoIn !== '' ? $fechaIngresoIn : date('Y-m-d');
+        $fechaEgresoIn = trim((string) ($input['fecha_egreso'] ?? ''));
+        $fechaEgresoFinal = null;
+        if ($estado === 'egresado') {
+            if ($fechaEgresoIn !== '') {
+                validar_fecha_razonable_colab($fechaEgresoIn, 'fecha de egreso');
+                $fechaEgresoFinal = $fechaEgresoIn;
+            } else {
+                $fechaEgresoFinal = date('Y-m-d');
+            }
+        }
+
         $ins = $pdo->prepare(
-            'INSERT INTO colaboradores (tipo, nombre, apellido, cedula, cargo, supervisor_id, supervisor, correo_corporativo, empresa_id, sede_id, estado, fecha_ingreso)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE())'
+            'INSERT INTO colaboradores (tipo, nombre, apellido, cedula, cargo, supervisor_id, supervisor, correo_corporativo, empresa_id, sede_id, estado, fecha_ingreso, fecha_egreso)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
-        $ins->execute([$tipo, $nombre, $apellido, $cedula, $cargo, $supervisorId, $supervisor, $correo, $empresaId, $sedeId, $estado]);
+        $ins->execute([$tipo, $nombre, $apellido, $cedula, $cargo, $supervisorId, $supervisor, $correoDb, $empresaId, $sedeId, $estado, $fechaIngresoFinal, $fechaEgresoFinal]);
         $targetId = (int) $pdo->lastInsertId();
     }
 

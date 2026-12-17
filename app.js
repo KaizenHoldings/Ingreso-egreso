@@ -2,13 +2,13 @@
 import {
     cargarBootstrap,
     buscarColaboradores,
-    buscarSupervisores,
     buscarColaboradorPorCedula,
     obtenerColaborador,
+    guardarColaborador,
     egresarColaboradorSinEquipos,
     listarEquipos,
     guardarActaEnBd
-} from './modulos/api.js';
+} from './modulos/api.js?v=20261217c';
 import { sugerirCorreo, escaparHtml, filtrarEquiposValidos } from './modulos/formato.js';
 import {
     hidratarCatalogosDesdeApi,
@@ -30,19 +30,32 @@ import {
 } from './modulos/estado.js';
 import {
     validarEstadoActa,
+    validarSoloColaborador,
     dividirCedulaVE,
     combinarCedulaVE,
     tieneIncidenciaDevolucion,
     MAX_EQUIPOS_POR_ACTA
-} from './modulos/validacion.js?v=20261216a';
-import { construirPaginasActaDetalladas } from './modulos/plantillas.js?v=20261211c';
-import { exportarActaPdf, imprimirActa } from './modulos/exportador.js';
+} from './modulos/validacion.js?v=20261217a';
+import { construirPaginasActaDetalladas } from './modulos/plantillas.js?v=20261217a';
+import { exportarActaPdf, imprimirActa } from './modulos/exportador.js?v=20261217a';
 import { mostrarToast } from './modulos/ui_toast.js';
 import { confirmarAccionPokaYoke } from './modulos/ui_confirm.js';
 import { renderizarEditorEquipos } from './modulos/ui_equipos.js';
 import { renderizarVistaConfiguracion, inicializarEventosConfiguracion } from './modulos/ui_config.js';
-import { cargarHistorialActas, inicializarEventosHistorial } from './modulos/ui_historial.js';
-import { cargarVistaInventario, inicializarEventosInventario } from './modulos/ui_inventario.js';
+import { cargarHistorialActas, inicializarEventosHistorial } from './modulos/ui_historial.js?v=20261217a';
+import { cargarVistaInventario, inicializarEventosInventario } from './modulos/ui_inventario.js?v=20261217d';
+import {
+    crearComboboxSupervisor,
+    invalidarCacheSupervisores,
+    normalizarTextoBusqueda
+} from './modulos/ui_supervisor.js?v=20261217d';
+import {
+    abrirEnPortal,
+    cerrarDePortal,
+    cerrarTodosLosPortales,
+    reposicionarPortal,
+    contieneObjetivoPortal
+} from './modulos/ui_portal_dropdown.js?v=20261217d';
 
 let correoEditadoManualmente = false;
 let vistaPreviaGenerada = false;
@@ -50,8 +63,8 @@ let vistaActiva = 'generar';
 let stockDisponibleCache = [];
 let timerBusquedaEgreso = null;
 let timerLookupCedula = null;
-let timerBusquedaSupervisor = null;
 let colabDetectadoPorCedula = null;
+let comboboxSupervisorPrincipal = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -77,6 +90,7 @@ function formularioTieneCambiosSinGuardar() {
 // ============================================================================
 
 function cambiarVista(nuevaVista) {
+    cerrarTodosLosPortales();
     vistaActiva = nuevaVista;
     document.querySelectorAll('.main-nav-btn').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.view === nuevaVista);
@@ -189,6 +203,10 @@ function sincronizarCedulaEnDom(cedula) {
 }
 
 function sincronizarSupervisorEnDom() {
+    if (comboboxSupervisorPrincipal) {
+        comboboxSupervisorPrincipal.sincronizar();
+        return;
+    }
     const estado = obtenerEstado();
     const chip = $('colab-supervisor-chip');
     const chipText = $('colab-supervisor-chip-text');
@@ -336,18 +354,26 @@ function actualizarHintCorreo() {
     if (!hintCorreo) return;
     const estado = obtenerEstado();
     if (correoEditadoManualmente) {
-        hintCorreo.textContent = '(personalizado)';
+        hintCorreo.textContent = estado.correo.trim()
+            ? '(opcional · personalizado)'
+            : '(opcional · sin correo corporativo)';
     } else if (estado.empresaDominio) {
-        hintCorreo.textContent = `(sugerido @${estado.empresaDominio})`;
+        hintCorreo.textContent = `(opcional · sugerido @${estado.empresaDominio})`;
     } else {
-        hintCorreo.textContent = '(editable · configura el dominio en Empresas)';
+        hintCorreo.textContent = '(opcional · dejar vacío si no posee)';
     }
 }
 
 function actualizarSugerenciaCorreo() {
     actualizarHintCorreo();
-    if (correoEditadoManualmente) return;
     const estado = obtenerEstado();
+    if (correoEditadoManualmente || estado.colaboradorDesdeBd) return;
+    if (estado.tipoActa === 'ingreso' && !estado.incluirBienvenida) {
+        estado.correo = '';
+        const inputCorreo = $('colab-correo');
+        if (inputCorreo) inputCorreo.value = '';
+        return;
+    }
     const sugerido = sugerirCorreo({
         tipo: estado.tipoColaborador,
         nombre: estado.nombre,
@@ -404,6 +430,8 @@ function actualizarResumenFormulario() {
         btnAgregar.disabled = cantidadEquipos >= MAX_EQUIPOS_POR_ACTA;
     }
 
+    const esSoloRegistroColab = !esEgreso && !estado.incluirBienvenida && !estado.incluirEquipos;
+
     if (summaryEl) {
         const seccionesActivas = [];
         if (esEgreso ? estado.incluirCuenta : estado.incluirBienvenida) {
@@ -416,7 +444,9 @@ function actualizarResumenFormulario() {
         const prefijoModo = esEgreso
             ? (estado.devolucionParcial ? 'Devolución / Cambio (sigue activo)' : 'Acta de Egreso definitivo')
             : (estado.colaboradorDesdeBd && estado.estadoColaboradorOriginal === 'activo' ? 'Entrega adicional' : 'Acta de Ingreso');
-        if (seccionesActivas.length === 0) {
+        if (esSoloRegistroColab) {
+            summaryEl.textContent = 'Registro de colaborador · Sin equipos ni acta PDF (solo BD)';
+        } else if (seccionesActivas.length === 0) {
             summaryEl.textContent = `${prefijoModo} · Activa al menos una sección`;
         } else {
             const detalleEquipos = estado.incluirEquipos
@@ -424,6 +454,13 @@ function actualizarResumenFormulario() {
                 : '';
             summaryEl.textContent = `${prefijoModo} · ${seccionesActivas.join(' + ')}${detalleEquipos}`;
         }
+    }
+
+    const btnGuardarActa = $('btn-guardar-acta');
+    if (btnGuardarActa && !btnGuardarActa.disabled) {
+        btnGuardarActa.innerHTML = esSoloRegistroColab
+            ? '<i class="fa-solid fa-user-plus" aria-hidden="true"></i><span>Guardar colaborador</span>'
+            : '<i class="fa-solid fa-database" aria-hidden="true"></i><span>Guardar Acta</span>';
     }
 
     actualizarEstadoObservaciones();
@@ -768,59 +805,34 @@ function poblarFormularioDesdeEstado() {
 // Buscador inteligente de Colaborador Activo (Egreso) y Stock Disponible (Ingreso)
 // ============================================================================
 
-async function ejecutarBusquedaSupervisores(query = '') {
-    const dropdown = $('resultados-supervisor');
-    if (!dropdown) return;
-    dropdown.hidden = false;
-    dropdown.innerHTML = '<div class="ac-empty"><i class="fa-solid fa-spinner fa-spin"></i> Buscando empleados...</div>';
+function cerrarDropdownColaboradores() {
+    const dropdown = $('resultados-colab-egreso');
+    if (dropdown) cerrarDePortal(dropdown);
+}
 
-    try {
-        const estado = obtenerEstado();
-        const lista = await buscarSupervisores({ q: query, excluirId: estado.colaboradorId });
-        if (!lista.length) {
-            dropdown.innerHTML = query
-                ? '<div class="ac-empty">No se encontró ningún empleado activo con ese nombre o cédula.</div>'
-                : '<div class="ac-empty">Aún no hay empleados activos en BD. Puedes dejar este campo vacío.</div>';
-            return;
-        }
-
-        dropdown.innerHTML = '';
-        lista.forEach((emp) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'autocomplete-item';
-            const nombreFull = [emp.nombre, emp.apellido].filter(Boolean).join(' ');
-            btn.innerHTML = `
-                <div>
-                    <div class="ac-title">${escaparHtml(nombreFull)}</div>
-                    <div class="ac-sub">${escaparHtml([emp.cargo, emp.cedula, emp.empresa_nombre].filter(Boolean).join(' · ') || 'Empleado activo')}</div>
-                </div>
-                <span class="status-badge badge-blue">Seleccionar</span>
-            `;
-            btn.addEventListener('click', () => {
-                estado.supervisorId = Number(emp.id);
-                estado.supervisor = nombreFull;
-                dropdown.hidden = true;
-                marcarActaComoModificada();
-                sincronizarSupervisorEnDom();
-                actualizarIndicadorGuardado();
-                actualizarVistaPreviaSiActiva();
-            });
-            dropdown.appendChild(btn);
-        });
-    } catch (err) {
-        dropdown.innerHTML = `<div class="ac-empty">${escaparHtml(err.message)}</div>`;
-    }
+function cerrarStockPicker() {
+    const drop = $('stock-picker-dropdown');
+    if (drop) cerrarDePortal(drop);
 }
 
 async function ejecutarBusquedaColaboradoresActa(query = '', { soloSinEquipos = false } = {}) {
     const dropdown = $('resultados-colab-egreso');
-    if (!dropdown) return;
+    const anchorEl = document.querySelector('.search-autocomplete-wrap .search-input-box') || $('buscar-colab-egreso');
+    if (!dropdown || !anchorEl) return;
     const estado = obtenerEstado();
     const esEgreso = estado.tipoActa === 'egreso';
 
-    dropdown.hidden = false;
     dropdown.innerHTML = `<div class="ac-empty"><i class="fa-solid fa-spinner fa-spin"></i> ${esEgreso ? 'Buscando colaboradores activos...' : 'Buscando colaboradores en BD...'}</div>`;
+    abrirEnPortal({
+        dropdownEl: dropdown,
+        anchorEl,
+        minWidth: 460,
+        maxWidth: 960,
+        preferirAnchoAnchor: true,
+        maxHeight: 480,
+        gap: 6,
+        onCerrar: cerrarDropdownColaboradores
+    });
 
     try {
         const lista = await buscarColaboradores({
@@ -832,6 +844,16 @@ async function ejecutarBusquedaColaboradoresActa(query = '', { soloSinEquipos = 
 
         dropdown.innerHTML = '';
 
+        const header = document.createElement('div');
+        header.className = 'sup-dropdown-header';
+        header.textContent = lista.length === 0
+            ? 'Sin resultados'
+            : `${lista.length} ${lista.length === 1 ? 'colaborador encontrado' : 'colaboradores encontrados'}`;
+        dropdown.appendChild(header);
+
+        const listWrap = document.createElement('div');
+        listWrap.className = 'ac-results-list';
+
         if (!lista.length) {
             const msg = document.createElement('div');
             msg.className = 'ac-empty';
@@ -840,7 +862,7 @@ async function ejecutarBusquedaColaboradoresActa(query = '', { soloSinEquipos = 
                 : (soloSinEquipos
                     ? 'Todos los colaboradores activos ya tienen al menos un equipo asignado.'
                     : 'No se encontró este colaborador en la base de datos.');
-            dropdown.appendChild(msg);
+            listWrap.appendChild(msg);
         } else {
             lista.forEach((col) => {
                 const btn = document.createElement('button');
@@ -872,15 +894,17 @@ async function ejecutarBusquedaColaboradoresActa(query = '', { soloSinEquipos = 
                         seleccionarColaboradorParaEgreso(col);
                     } else {
                         seleccionarColaboradorParaIngreso(col);
-                        dropdown.hidden = true;
+                        cerrarDropdownColaboradores();
                         if ($('buscar-colab-egreso')) $('buscar-colab-egreso').value = '';
                     }
                 });
-                dropdown.appendChild(btn);
+                listWrap.appendChild(btn);
             });
         }
 
-        // En modo Ingreso, ofrecer siempre atajo directo para crear colaborador nuevo si no existe en BD
+        dropdown.appendChild(listWrap);
+
+        // En modo Ingreso, ofrecer siempre atajo fijo inferior para crear colaborador nuevo si no existe en BD
         if (!esEgreso) {
             const footer = document.createElement('div');
             footer.className = 'ac-create-footer';
@@ -896,6 +920,8 @@ async function ejecutarBusquedaColaboradoresActa(query = '', { soloSinEquipos = 
             footer.appendChild(btnCrear);
             dropdown.appendChild(footer);
         }
+
+        reposicionarPortal(dropdown);
     } catch (err) {
         dropdown.innerHTML = `<div class="ac-empty">${escaparHtml(err.message)}</div>`;
     }
@@ -907,8 +933,7 @@ function iniciarCreacionNuevoColaboradorDesdeBusqueda(textoBusqueda = '') {
         desvincularColaboradorEnEstado();
     }
     const q = String(textoBusqueda || '').trim();
-    const dropdown = $('resultados-colab-egreso');
-    if (dropdown) dropdown.hidden = true;
+    cerrarDropdownColaboradores();
     if ($('buscar-colab-egreso')) $('buscar-colab-egreso').value = '';
 
     estado.incluirBienvenida = true;
@@ -948,8 +973,7 @@ function seleccionarColaboradorParaEgreso(colab) {
     vistaPreviaGenerada = false;
     limpiarTodosLosErrores();
 
-    const dropdown = $('resultados-colab-egreso');
-    if (dropdown) dropdown.hidden = true;
+    cerrarDropdownColaboradores();
     if ($('buscar-colab-egreso')) $('buscar-colab-egreso').value = '';
 
     poblarFormularioDesdeEstado();
@@ -971,16 +995,30 @@ async function abrirSelectorStockInventario() {
 
     const drop = $('stock-picker-dropdown');
     const list = $('stock-picker-list');
-    if (!drop || !list) return;
+    const btnStock = $('btn-abrir-stock');
+    if (!drop || !list || !btnStock) return;
 
     const abriendo = drop.hidden;
-    drop.hidden = !abriendo;
-    if (!abriendo) return;
+    if (!abriendo) {
+        cerrarStockPicker();
+        return;
+    }
 
     list.innerHTML = '<div class="ac-empty"><i class="fa-solid fa-spinner fa-spin"></i> Cargando equipos disponibles...</div>';
+    abrirEnPortal({
+        dropdownEl: drop,
+        anchorEl: btnStock,
+        minWidth: 480,
+        maxWidth: 640,
+        preferirAnchoAnchor: false,
+        maxHeight: 460,
+        gap: 8,
+        onCerrar: cerrarStockPicker
+    });
     try {
         stockDisponibleCache = await listarEquipos({ estado: 'disponible' });
         renderListaStockPicker($('stock-picker-search')?.value || '');
+        reposicionarPortal(drop);
         $('stock-picker-search')?.focus();
     } catch (err) {
         list.innerHTML = `<div class="ac-empty">${escaparHtml(err.message)}</div>`;
@@ -992,17 +1030,17 @@ function renderListaStockPicker(filtro = '') {
     if (!list) return;
     const estado = obtenerEstado();
     const yaSeleccionados = new Set(estado.equipos.map((e) => Number(e.equipoDbId)).filter(Boolean));
-    const q = filtro.trim().toLowerCase();
+    const tokens = normalizarTextoBusqueda(filtro).split(' ').filter(Boolean);
 
     const filtrados = stockDisponibleCache.filter((eq) => {
         if (yaSeleccionados.has(Number(eq.id))) return false;
-        if (!q) return true;
-        const txt = `${eq.tipo} ${eq.marca} ${eq.modelo} ${eq.serial} ${eq.empresa_nombre || ''}`.toLowerCase();
-        return txt.includes(q);
+        if (!tokens.length) return true;
+        const txt = normalizarTextoBusqueda(`${eq.tipo} ${eq.marca} ${eq.modelo} ${eq.serial} ${eq.empresa_nombre || ''} ${eq.sede_nombre || ''}`);
+        return tokens.every((t) => txt.includes(t));
     });
 
     if (!filtrados.length) {
-        list.innerHTML = '<div class="ac-empty">No hay equipos disponibles en stock. Puedes registrar uno nuevo abajo o en la pestaña Inventario.</div>';
+        list.innerHTML = '<div class="ac-empty">No hay equipos disponibles en stock con ese criterio. Puedes registrar uno nuevo abajo o en la pestaña Inventario.</div>';
         return;
     }
 
@@ -1027,7 +1065,7 @@ function renderListaStockPicker(filtro = '') {
             agregarEquipoEnEstado(eq);
             refrescarEditorEquipos();
             actualizarVistaPreviaSiActiva();
-            $('stock-picker-dropdown').hidden = true;
+            cerrarStockPicker();
             mostrarToast(`Equipo ${eq.serial || eq.tipo} agregado desde inventario.`, 'success');
         });
         list.appendChild(btn);
@@ -1224,7 +1262,86 @@ async function asegurarActaGuardadaEnBd() {
     return { yaGuardada: false, ...resp };
 }
 
+function esModoSoloRegistroColaborador() {
+    const estado = obtenerEstado();
+    return estado.tipoActa === 'ingreso' && !estado.incluirBienvenida && !estado.incluirEquipos;
+}
+
+function validarFormularioSoloColaborador() {
+    const resultado = validarSoloColaborador(obtenerEstado());
+    if (!resultado.valido && resultado.primerError) {
+        aplicarErroresFormulario(resultado.errores);
+        mostrarToast(resultado.primerError.mensaje, 'error', 4800);
+        if (resultado.primerError.campo) {
+            const campoReal = resultado.primerError.campo === 'empresa-nombre' ? 'empresa-select' : resultado.primerError.campo;
+            const el = $(campoReal);
+            el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el?.focus();
+        }
+        return false;
+    }
+    limpiarTodosLosErrores();
+    return true;
+}
+
+async function manejarGuardarSoloColaborador() {
+    if (!validarFormularioSoloColaborador()) return;
+
+    const estado = obtenerEstado();
+    const eraExistente = Boolean(estado.colaboradorId);
+    const btn = $('btn-guardar-acta');
+    const orig = btn?.innerHTML;
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Guardando...';
+    }
+    try {
+        const correoLimpio = String(estado.correo || '').trim().toLowerCase();
+        const saved = await guardarColaborador({
+            id: estado.colaboradorId || undefined,
+            tipo: estado.tipoColaborador,
+            nombre: estado.nombre,
+            apellido: estado.apellido,
+            cedula: estado.cedula,
+            cargo: estado.cargo,
+            supervisor_id: estado.supervisorId || null,
+            correo_corporativo: correoLimpio || null,
+            empresa_id: estado.empresaDbId,
+            sede_id: estado.sedeId,
+            estado: 'activo',
+            fecha_ingreso: estado.fecha
+        });
+        estado.colaboradorId = Number(saved.id);
+        estado.colaboradorDesdeBd = true;
+        estado.estadoColaboradorOriginal = saved.estado || 'activo';
+        estado.correo = saved.correo_corporativo || '';
+        await refrescarResumenSilencioso();
+        actualizarBannerColaboradorCargado();
+        actualizarBloqueoIdentidad();
+        const nombreFull = [saved.nombre, saved.apellido].filter(Boolean).join(' ');
+        mostrarToast(
+            eraExistente
+                ? `Colaborador ${nombreFull} actualizado en la base de datos.`
+                : `Colaborador ${nombreFull} registrado en la base de datos (sin equipos asignados).`,
+            'success',
+            5000
+        );
+    } catch (err) {
+        mostrarToast(err.message || 'No se pudo guardar el colaborador.', 'error', 5200);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = orig;
+        }
+        actualizarResumenFormulario();
+    }
+}
+
 function manejarGenerarVistaPrevia() {
+    if (esModoSoloRegistroColaborador()) {
+        mostrarToast('Activa Hoja de Bienvenida o Acta de Entrega para generar vista previa, o pulsa "Guardar colaborador" para registrarlo sin acta.', 'info', 5200);
+        return;
+    }
     if (!validarFormulario()) return;
     vistaPreviaGenerada = true;
     renderizarVistaPrevia();
@@ -1233,6 +1350,10 @@ function manejarGenerarVistaPrevia() {
 }
 
 async function manejarGuardarSolo() {
+    if (esModoSoloRegistroColaborador()) {
+        await manejarGuardarSoloColaborador();
+        return;
+    }
     if (!validarFormulario()) return;
     if (!(await verificarAdvertenciaDominioCorreo())) return;
     if (!(await verificarDevolucionParcialAntesDeGuardar())) return;
@@ -1264,6 +1385,10 @@ async function manejarGuardarSolo() {
 }
 
 async function manejarDescargaPdf() {
+    if (esModoSoloRegistroColaborador()) {
+        mostrarToast('Activa Hoja de Bienvenida o Acta de Entrega para generar un PDF, o pulsa "Guardar colaborador" para registrarlo sin acta.', 'info', 5200);
+        return;
+    }
     if (!validarFormulario()) return;
     if (!(await verificarAdvertenciaDominioCorreo())) return;
     if (!(await verificarDevolucionParcialAntesDeGuardar())) return;
@@ -1299,6 +1424,10 @@ async function manejarDescargaPdf() {
 }
 
 async function manejarImpresion() {
+    if (esModoSoloRegistroColaborador()) {
+        mostrarToast('Activa Hoja de Bienvenida o Acta de Entrega para imprimir un documento, o pulsa "Guardar colaborador" para registrarlo sin acta.', 'info', 5200);
+        return;
+    }
     if (!validarFormulario()) return;
     if (!(await verificarAdvertenciaDominioCorreo())) return;
     if (!(await verificarDevolucionParcialAntesDeGuardar())) return;
@@ -1323,6 +1452,7 @@ function actualizarBadgeContadoresNav() {
 }
 
 async function refrescarResumenSilencioso() {
+    invalidarCacheSupervisores();
     try {
         const data = await cargarBootstrap();
         hidratarCatalogosDesdeApi(data);
@@ -1333,6 +1463,7 @@ async function refrescarResumenSilencioso() {
 }
 
 async function recargarDatosDesdeServidor() {
+    invalidarCacheSupervisores();
     const data = await cargarBootstrap();
     hidratarCatalogosDesdeApi(data);
     actualizarBadgeContadoresNav();
@@ -1366,17 +1497,20 @@ async function recargarDatosDesdeServidor() {
 function inicializarEventosModal() {
     const modal = $('modal-app');
     if (!modal) return;
+    const cerrarModal = () => {
+        cerrarTodosLosPortales();
+        modal.hidden = true;
+        modal.classList.remove('modal-wide');
+    };
     modal.addEventListener('click', (e) => {
         if (e.target === modal || e.target.closest('[data-close-modal]')) {
-            modal.hidden = true;
-            modal.classList.remove('modal-wide');
+            cerrarModal();
         }
     });
     document.addEventListener('keydown', (e) => {
         const confirmModal = $('modal-confirm');
         if (e.key === 'Escape' && !modal.hidden && (!confirmModal || confirmModal.hidden)) {
-            modal.hidden = true;
-            modal.classList.remove('modal-wide');
+            cerrarModal();
         }
     });
 }
@@ -1434,7 +1568,8 @@ function inicializarEventos() {
             correoEditadoManualmente = false;
             colabDetectadoPorCedula = null;
             if ($('buscar-colab-egreso')) $('buscar-colab-egreso').value = '';
-            if ($('resultados-colab-egreso')) $('resultados-colab-egreso').hidden = true;
+            cerrarDropdownColaboradores();
+            cerrarStockPicker();
             vistaPreviaGenerada = false;
             limpiarTodosLosErrores();
             poblarFormularioDesdeEstado();
@@ -1447,7 +1582,7 @@ function inicializarEventos() {
         limpiarErrorCampo('buscar-colab-egreso');
         clearTimeout(timerBusquedaEgreso);
         if (!val) {
-            $('resultados-colab-egreso').hidden = true;
+            cerrarDropdownColaboradores();
             return;
         }
         timerBusquedaEgreso = setTimeout(() => ejecutarBusquedaColaboradoresActa(val), 220);
@@ -1561,49 +1696,62 @@ function inicializarEventos() {
         }
     });
 
-    // Cerrar dropdowns al hacer clic fuera
+    // Cerrar dropdowns portaleados al hacer clic fuera o pulsar Escape
     document.addEventListener('click', (e) => {
         const acWrap = document.querySelector('.search-autocomplete-wrap');
-        if (acWrap && !acWrap.contains(e.target)) {
-            const drop = $('resultados-colab-egreso');
-            if (drop) drop.hidden = true;
+        const dropColab = $('resultados-colab-egreso');
+        if (acWrap && dropColab && !dropColab.hidden && !contieneObjetivoPortal(e.target, acWrap, dropColab)) {
+            cerrarDropdownColaboradores();
         }
         const stockWrap = $('wrap-stock-picker');
-        if (stockWrap && !stockWrap.contains(e.target)) {
-            const drop = $('stock-picker-dropdown');
-            if (drop) drop.hidden = true;
-        }
-        const supWrap = $('wrap-supervisor-picker');
-        if (supWrap && !supWrap.contains(e.target)) {
-            const drop = $('resultados-supervisor');
-            if (drop) drop.hidden = true;
-            // Poka-Yoke: si escribió texto sin seleccionar un empleado real de BD, limpiar borrador
-            if (!obtenerEstado().supervisorId && $('colab-supervisor')) {
-                $('colab-supervisor').value = '';
-            }
+        const dropStock = $('stock-picker-dropdown');
+        if (stockWrap && dropStock && !dropStock.hidden && !contieneObjetivoPortal(e.target, stockWrap, dropStock)) {
+            cerrarStockPicker();
         }
     });
 
-    // Buscador de Supervisor Directo desde tabla colaboradores
-    $('colab-supervisor')?.addEventListener('focus', () => {
-        ejecutarBusquedaSupervisores($('colab-supervisor')?.value.trim() || '');
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const dropColab = $('resultados-colab-egreso');
+        if (dropColab && !dropColab.hidden) {
+            cerrarDropdownColaboradores();
+        }
+        const dropStock = $('stock-picker-dropdown');
+        if (dropStock && !dropStock.hidden) {
+            cerrarStockPicker();
+        }
     });
 
-    $('colab-supervisor')?.addEventListener('input', (e) => {
-        const val = e.target.value.trim();
-        clearTimeout(timerBusquedaSupervisor);
-        timerBusquedaSupervisor = setTimeout(() => ejecutarBusquedaSupervisores(val), 200);
-    });
-
-    $('btn-quitar-supervisor')?.addEventListener('click', () => {
-        const estado = obtenerEstado();
-        estado.supervisorId = null;
-        estado.supervisor = '';
-        marcarActaComoModificada();
-        sincronizarSupervisorEnDom();
-        actualizarIndicadorGuardado();
-        actualizarVistaPreviaSiActiva();
-        $('colab-supervisor')?.focus();
+    // Combobox inteligente de Supervisor Directo (orden independiente + sin acentos)
+    comboboxSupervisorPrincipal = crearComboboxSupervisor({
+        wrapEl: $('wrap-supervisor-picker'),
+        inputEl: $('colab-supervisor'),
+        dropdownEl: $('resultados-supervisor'),
+        chipEl: $('colab-supervisor-chip'),
+        chipTextEl: $('colab-supervisor-chip-text'),
+        searchBoxEl: $('colab-supervisor-search-box'),
+        btnClearEl: $('btn-quitar-supervisor'),
+        getExcluirId: () => obtenerEstado().colaboradorId,
+        getSeleccionActual: () => {
+            const est = obtenerEstado();
+            return { id: est.supervisorId, nombre: est.supervisor };
+        },
+        onSelect: ({ id, nombre }) => {
+            const estado = obtenerEstado();
+            estado.supervisorId = id;
+            estado.supervisor = nombre;
+            marcarActaComoModificada();
+            actualizarIndicadorGuardado();
+            actualizarVistaPreviaSiActiva();
+        },
+        onClear: () => {
+            const estado = obtenerEstado();
+            estado.supervisorId = null;
+            estado.supervisor = '';
+            marcarActaComoModificada();
+            actualizarIndicadorGuardado();
+            actualizarVistaPreviaSiActiva();
+        }
     });
 
     // Selector de stock disponible (Ingreso)
@@ -1698,10 +1846,11 @@ function inicializarEventos() {
 
     $('colab-correo')?.addEventListener('input', (e) => {
         obtenerEstado().correo = e.target.value;
-        correoEditadoManualmente = e.target.value.trim() !== '';
+        correoEditadoManualmente = true;
         actualizarHintCorreo();
         marcarActaComoModificada();
         limpiarErrorCampo('colab-correo');
+        if (!e.target.value.trim()) limpiarErrorCampo('colab-clave');
         actualizarIndicadorGuardado();
         actualizarVistaPreviaSiActiva();
     });
@@ -1755,7 +1904,20 @@ function inicializarEventos() {
         ['incluir-equipos', 'incluirEquipos', true]
     ].forEach(([id, prop, afectaVisibilidad]) => {
         $(id)?.addEventListener('change', (e) => {
-            obtenerEstado()[prop] = e.target.checked;
+            const estado = obtenerEstado();
+            estado[prop] = e.target.checked;
+            if (prop === 'incluirBienvenida') {
+                if (!e.target.checked) {
+                    limpiarErrorCampo('colab-correo');
+                    limpiarErrorCampo('colab-clave');
+                    if (!correoEditadoManualmente && !estado.colaboradorDesdeBd) {
+                        estado.correo = '';
+                        if ($('colab-correo')) $('colab-correo').value = '';
+                    }
+                } else {
+                    actualizarSugerenciaCorreo();
+                }
+            }
             marcarActaComoModificada();
             if (afectaVisibilidad) actualizarVisibilidadSecciones();
             actualizarIndicadorGuardado();

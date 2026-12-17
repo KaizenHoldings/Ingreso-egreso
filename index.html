@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=20261211c">
+    <link rel="stylesheet" href="style.css?v=20261217d">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 
@@ -297,9 +297,9 @@
                                         </div>
                                         <div class="search-input-box" id="colab-supervisor-search-box">
                                             <i class="fa-solid fa-magnifying-glass search-ico" aria-hidden="true"></i>
-                                            <input type="text" id="colab-supervisor" maxlength="120" autocomplete="off" placeholder="Buscar empleado activo...">
+                                            <input type="text" id="colab-supervisor" maxlength="120" autocomplete="off" placeholder="Buscar por nombre, apellido, cargo o empresa...">
                                         </div>
-                                        <div id="resultados-supervisor" class="autocomplete-dropdown" hidden></div>
+                                        <div id="resultados-supervisor" class="autocomplete-dropdown supervisor-dropdown" hidden></div>
                                     </div>
                                 </div>
                                 <div class="form-group" id="wrap-motivo-egreso-inline" style="display: none;">
@@ -348,13 +348,13 @@
                                     <div class="form-group">
                                         <label for="colab-correo">
                                             Correo corporativo
-                                            <span class="label-optional" id="hint-correo-auto">(sugerido automáticamente)</span>
+                                            <span class="label-optional" id="hint-correo-auto">(opcional · sugerido automáticamente)</span>
                                         </label>
-                                        <input type="text" id="colab-correo" maxlength="160" placeholder="nombre@empresa.com" aria-describedby="error-colab-correo">
+                                        <input type="text" id="colab-correo" maxlength="160" placeholder="Opcional — dejar vacío si no posee correo" aria-describedby="error-colab-correo">
                                         <span id="error-colab-correo" class="field-error" role="alert" hidden></span>
                                     </div>
                                     <div class="form-group" id="wrap-clave-temporal">
-                                        <label for="colab-clave">Clave temporal de primer ingreso <span class="label-optional">(no se guarda en BD)</span></label>
+                                        <label for="colab-clave">Clave temporal de primer ingreso <span class="label-optional">(requerida solo si hay correo · no se guarda en BD)</span></label>
                                         <div class="password-input-wrap">
                                             <input type="text" id="colab-clave" maxlength="64" placeholder="Ej: Temp123*" aria-describedby="error-colab-clave">
                                             <button type="button" id="btn-toggle-clave" class="btn-icon-inline" aria-label="Ocultar clave temporal" title="Mostrar u ocultar clave temporal">
@@ -595,8 +595,8 @@
                         <button type="button" id="btn-export-inv-xlsx" class="btn btn-excel btn-auto">
                             <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Exportar Excel (.xlsx)
                         </button>
-                        <button type="button" id="btn-nuevo-equipo-inv" class="btn btn-primary-sm btn-auto">
-                            <i class="fa-solid fa-plus"></i> Registrar equipo
+                        <button type="button" id="btn-nuevo-equipo-inv" class="btn btn-primary-sm btn-auto" data-inv-action="equipos">
+                            <i class="fa-solid fa-plus" aria-hidden="true"></i> Registrar equipo
                         </button>
                     </div>
                 </div>
@@ -710,7 +710,7 @@
 
     <div id="toast-container" class="toast-container no-print" role="status" aria-live="polite" aria-atomic="false"></div>
 
-    <script type="module" src="app.js?v=20261216a"></script>
+    <script type="module" src="app.js?v=20261217d"></script>
 </body>
 
 </html>

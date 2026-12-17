@@ -118,13 +118,14 @@ export function buscarColaboradores({ q = '', estado = 'activo', includeEquipos 
     return solicitarJson(`api/colaboradores.php?${params.toString()}`, { cache: 'no-store' });
 }
 
-export function buscarSupervisores({ q = '', excluirId = null } = {}) {
+export function buscarSupervisores({ q = '', excluirId = null, limit = 1000 } = {}) {
     return buscarColaboradores({
         q,
         estado: 'activo',
         includeEquipos: false,
         soloPersonas: true,
-        excluirId
+        excluirId,
+        limit
     });
 }
 

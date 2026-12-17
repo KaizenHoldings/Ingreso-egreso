@@ -353,7 +353,7 @@ if ($method === 'POST') {
                 'cedula' => $col['cedula'],
                 'cargo' => $col['cargo'],
                 'supervisor' => $col['supervisor'],
-                'correo' => $col['correo_corporativo'],
+                'correo' => $col['correo_corporativo'] ?? '',
                 'claveTemporal' => '',
                 'observaciones' => $observaciones,
             ];
@@ -503,7 +503,9 @@ if ($method === 'POST') {
         // En egreso de colaborador antiguo o legado que aún tenía texto plano
         $supervisor = normalizar_texto_simple((string) ($input['supervisor'] ?? ''));
     }
-    $correo = strtolower(trim((string) ($input['correo'] ?? '')));
+    $correo = normalizar_correo_opcional($input['correo'] ?? null);
+    validar_correo_opcional($correo);
+    $correoDb = valor_correo_para_bd($pdo, $correo);
 
     if ($nombre === '' || mb_strlen($nombre, 'UTF-8') > 120) {
         json_error('El nombre del colaborador o área es obligatorio (máximo 120 caracteres).', 400);
@@ -619,7 +621,7 @@ if ($method === 'POST') {
                     $colaboradorId = (int) $found;
                 }
             }
-            if (!$colaboradorId && $correo !== '') {
+            if (!$colaboradorId && $correo !== null) {
                 $stmtFind = $pdo->prepare('SELECT id FROM colaboradores WHERE correo_corporativo = ? ORDER BY id DESC LIMIT 1');
                 $stmtFind->execute([$correo]);
                 $found = $stmtFind->fetchColumn();
@@ -711,22 +713,23 @@ if ($method === 'POST') {
             if ($tipoActa === 'ingreso') {
                 $updCol = $pdo->prepare(
                     "UPDATE colaboradores
-                     SET tipo = ?, nombre = ?, apellido = ?, cedula = ?, cargo = ?, supervisor_id = ?, supervisor = ?, correo_corporativo = ?,
+                     SET tipo = ?, nombre = ?, apellido = ?, cedula = ?, cargo = ?, supervisor_id = ?, supervisor = ?,
+                         correo_corporativo = CASE WHEN ? = 1 THEN ? ELSE COALESCE(NULLIF(?, ''), correo_corporativo) END,
                          empresa_id = COALESCE(?, empresa_id), sede_id = COALESCE(?, sede_id),
                          estado = 'activo', fecha_ingreso = COALESCE(fecha_ingreso, ?), fecha_egreso = NULL
                      WHERE id = ?"
                 );
-                $updCol->execute([$tipoColab, $nombre, $apellido, $cedula, $cargo, $supervisorId, $supervisor, $correo, $empresaId, $sedeId, $fecha, $colaboradorId]);
+                $updCol->execute([$tipoColab, $nombre, $apellido, $cedula, $cargo, $supervisorId, $supervisor, $incluirBienvenida, $correoDb, $correoDb, $empresaId, $sedeId, $fecha, $colaboradorId]);
             } else {
                 $updCol = $pdo->prepare(
                     "UPDATE colaboradores
                      SET cargo = CASE WHEN ? <> '' THEN ? ELSE cargo END,
                          supervisor_id = COALESCE(?, supervisor_id),
                          supervisor = CASE WHEN ? <> '' THEN ? ELSE supervisor END,
-                         correo_corporativo = CASE WHEN ? <> '' THEN ? ELSE correo_corporativo END
+                         correo_corporativo = COALESCE(NULLIF(?, ''), correo_corporativo)
                      WHERE id = ?"
                 );
-                $updCol->execute([$cargo, $cargo, $supervisorId, $supervisor, $supervisor, $correo, $correo, $colaboradorId]);
+                $updCol->execute([$cargo, $cargo, $supervisorId, $supervisor, $supervisor, $correoDb, $colaboradorId]);
             }
         } else {
             $estadoInicial = $tipoActa === 'egreso' ? 'egresado' : 'activo';
@@ -736,7 +739,7 @@ if ($method === 'POST') {
                 'INSERT INTO colaboradores (tipo, nombre, apellido, cedula, cargo, supervisor_id, supervisor, correo_corporativo, empresa_id, sede_id, estado, fecha_ingreso, fecha_egreso)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
-            $insCol->execute([$tipoColab, $nombre, $apellido, $cedula, $cargo, $supervisorId, $supervisor, $correo, $empresaId, $sedeId, $estadoInicial, $fechaIngreso, $fechaEgreso]);
+            $insCol->execute([$tipoColab, $nombre, $apellido, $cedula, $cargo, $supervisorId, $supervisor, $correoDb, $empresaId, $sedeId, $estadoInicial, $fechaIngreso, $fechaEgreso]);
             $colaboradorId = (int) $pdo->lastInsertId();
         }
 
@@ -749,7 +752,7 @@ if ($method === 'POST') {
         $snapshot['cedula'] = $cedula;
         $snapshot['supervisorId'] = $supervisorId;
         $snapshot['supervisor'] = $supervisor;
-        $snapshot['correo'] = $correo;
+        $snapshot['correo'] = $correo ?? '';
         $snapshot['claveTemporal'] = '';
         $snapshot['equipos'] = $equiposValidos;
         $snapshotJson = json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

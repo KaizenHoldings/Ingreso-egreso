@@ -187,7 +187,7 @@ if ($tipo === 'equipos') {
             $c['supervisor'],
             $c['empresa_nombre'] ?? '',
             $c['sede_nombre'] ?? '',
-            $c['correo_corporativo'],
+            $c['correo_corporativo'] ?? '',
             $c['estado'] === 'activo' ? 'Activo' : 'Egresado',
             $c['fecha_ingreso'] ?? '',
             $c['fecha_egreso'] ?? '',

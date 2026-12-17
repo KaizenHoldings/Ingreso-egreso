@@ -5,25 +5,32 @@ import {
     guardarEquipo,
     eliminarEquipoInventario,
     buscarColaboradores,
-    buscarSupervisores,
     obtenerColaborador,
     guardarColaborador,
     egresarColaboradorSinEquipos,
     eliminarColaborador,
     registrarReemplazoEquipo,
     construirUrlExportXlsx
-} from './api.js';
+} from './api.js?v=20261217c';
 import {
     obtenerCatalogosApp,
     obtenerEmpresasConfiguradas,
+    obtenerSedesParaEmpresa,
     obtenerResponsablesActivos,
     obtenerResponsablePorDefecto
 } from './estado.js';
 import { escaparHtml, formatearFechaActa, obtenerFechaLocalIso } from './formato.js';
-import { dividirCedulaVE, combinarCedulaVE } from './validacion.js?v=20261216a';
+import { dividirCedulaVE, combinarCedulaVE, esCorreoValido } from './validacion.js?v=20261217a';
 import { mostrarToast } from './ui_toast.js';
 import { confirmarAccionPokaYoke } from './ui_confirm.js';
 import { crearEstadoPaginacion, paginarLista, renderizarPaginacion } from './ui_paginacion.js';
+import {
+    crearComboboxSupervisor,
+    invalidarCacheSupervisores,
+    normalizarTextoBusqueda
+} from './ui_supervisor.js?v=20261217d';
+
+let comboboxSupervisorModal = null;
 
 let subtabInv = 'equipos';
 let filtroEstadoEq = 'todos';
@@ -75,6 +82,20 @@ export function actualizarKpisInventario() {
     set('kpi-total-actas', resumen.total_actas);
 }
 
+function actualizarBotonAccionPrincipalInventario() {
+    const btnAccion = document.getElementById('btn-nuevo-equipo-inv');
+    if (!btnAccion) return;
+    const esColaboradores = subtabInv === 'colaboradores';
+    btnAccion.dataset.invAction = esColaboradores ? 'colaboradores' : 'equipos';
+    btnAccion.innerHTML = esColaboradores
+        ? '<i class="fa-solid fa-user-plus" aria-hidden="true"></i> Registrar colaborador'
+        : '<i class="fa-solid fa-plus" aria-hidden="true"></i> Registrar equipo';
+    btnAccion.title = esColaboradores
+        ? 'Registrar un nuevo colaborador en la base de datos'
+        : 'Registrar un nuevo equipo en inventario';
+    btnAccion.setAttribute('aria-label', esColaboradores ? 'Registrar colaborador' : 'Registrar equipo');
+}
+
 export async function cargarVistaInventario() {
     actualizarKpisInventario();
     document.querySelectorAll('.inv-subtab-btn').forEach((b) => {
@@ -85,6 +106,7 @@ export async function cargarVistaInventario() {
     const secCol = document.getElementById('inv-panel-colaboradores');
     if (secEq) secEq.hidden = subtabInv !== 'equipos';
     if (secCol) secCol.hidden = subtabInv !== 'colaboradores';
+    actualizarBotonAccionPrincipalInventario();
 
     if (subtabInv === 'equipos') {
         await cargarTablaEquipos();
@@ -924,148 +946,217 @@ function abrirModalEgresoRapido(col) {
 }
 
 // ============================================================================
-// Modal Editar Colaborador (Cargo, Supervisor, Sede, Empresa, Correo, Estado)
+// Modal Crear / Editar Colaborador (Sin requerir equipos ni correo corporativo)
 // ============================================================================
 
-async function abrirModalEditarColaborador(col) {
+export async function abrirModalColaborador(col = null) {
     const modal = document.getElementById('modal-app');
     const title = document.getElementById('modal-app-title');
     const body = document.getElementById('modal-app-body');
     if (!modal || !title || !body) return;
 
+    const esNuevo = !col;
     const { sedes } = obtenerCatalogosApp();
     const empresas = obtenerEmpresasConfiguradas(true);
-    const esPersona = col.tipo !== 'Area';
-    const equiposActivos = Array.isArray(col.equipos_asignados) ? col.equipos_asignados.length : 0;
-    const tieneHistorial = Number(col.total_actas || 0) > 0 || Number(col.total_equipos_historicos || 0) > 0;
+    let tipoActual = col?.tipo === 'Area' ? 'Area' : 'Persona';
+    const equiposActivos = !esNuevo && Array.isArray(col.equipos_asignados) ? col.equipos_asignados.length : 0;
+    const tieneHistorial = !esNuevo && (Number(col.total_actas || 0) > 0 || Number(col.total_equipos_historicos || 0) > 0);
     const estadoBloqueado = equiposActivos > 0;
-    const { prefijo, numero } = dividirCedulaVE(col.cedula || '');
+    const { prefijo, numero } = dividirCedulaVE(col?.cedula || '');
 
-    let supervisoresDisponibles = [];
-    if (esPersona) {
-        try {
-            supervisoresDisponibles = await buscarSupervisores({ excluirId: col.id });
-        } catch {
-            supervisoresDisponibles = [];
-        }
+    if (comboboxSupervisorModal) {
+        comboboxSupervisorModal.destruir();
+        comboboxSupervisorModal = null;
     }
 
-    const supIdActual = col.supervisor_id ? Number(col.supervisor_id) : null;
-    const supEnLista = supervisoresDisponibles.some((s) => Number(s.id) === supIdActual);
-    const opcionSupActualExtra = (supIdActual && !supEnLista && col.supervisor)
-        ? `<option value="${supIdActual}" selected>${escaparHtml(col.supervisor)} (actual)</option>`
-        : '';
+    let supSeleccionado = {
+        id: col?.supervisor_id ? Number(col.supervisor_id) : null,
+        nombre: String(col?.supervisor || '').trim()
+    };
 
+    const empresaInicialId = col?.empresa_id ? Number(col.empresa_id) : null;
+    const sedeInicialId = col?.sede_id ? Number(col.sede_id) : null;
+    const sedesIniciales = empresaInicialId
+        ? obtenerSedesParaEmpresa(empresaInicialId)
+        : sedes.filter((s) => Number(s.activa) !== 0 || Number(s.id) === sedeInicialId);
+    const listaSedesRender = sedeInicialId && !sedesIniciales.some((s) => Number(s.id) === sedeInicialId)
+        ? [...sedesIniciales, ...sedes.filter((s) => Number(s.id) === sedeInicialId)]
+        : sedesIniciales;
+
+    const esPersonaInicial = tipoActual !== 'Area';
     modal.classList.remove('modal-wide');
-    title.textContent = `Editar colaborador · ${[col.nombre, col.apellido].filter(Boolean).join(' ')}`;
+    title.textContent = esNuevo
+        ? 'Registrar nuevo colaborador'
+        : `Editar colaborador · ${[col.nombre, col.apellido].filter(Boolean).join(' ')}`;
 
-    const avisoProteccion = estadoBloqueado
-        ? `<div class="inline-notice-warn" style="margin-bottom:0;">
-            <span><i class="fa-solid fa-lock"></i> Posee <strong>${equiposActivos} ${equiposActivos === 1 ? 'equipo activo' : 'equipos activos'}</strong> en custodia: para egresarlo utiliza el botón <strong>Egreso</strong> y registra la devolución. Puedes actualizar libremente cargo, supervisor, empresa, sede y correo.</span>
+    const avisoSuperior = esNuevo
+        ? `<div class="inline-notice-info" style="margin-bottom:0;">
+            <span><i class="fa-solid fa-circle-info"></i> Puedes registrar el colaborador <strong>sin equipos asignados ni correo corporativo</strong>. Ambos datos son opcionales y podrás agregarlos después desde aquí o desde Generar Acta.</span>
            </div>`
-        : (tieneHistorial
-            ? `<div class="inline-notice-info" style="margin-bottom:0;">
-                <span><i class="fa-solid fa-circle-info"></i> La cédula está protegida por trazabilidad, pero al no tener equipos activos en custodia puedes cambiar su estado a <strong>Egresado</strong> o <strong>Activo</strong> directamente aquí.</span>
+        : (estadoBloqueado
+            ? `<div class="inline-notice-warn" style="margin-bottom:0;">
+                <span><i class="fa-solid fa-lock"></i> Posee <strong>${equiposActivos} ${equiposActivos === 1 ? 'equipo activo' : 'equipos activos'}</strong> en custodia: para egresarlo utiliza el botón <strong>Egreso</strong> y registra la devolución. Puedes actualizar libremente cargo, supervisor, empresa, sede y correo.</span>
                </div>`
-            : '');
+            : (tieneHistorial
+                ? `<div class="inline-notice-info" style="margin-bottom:0;">
+                    <span><i class="fa-solid fa-circle-info"></i> La cédula está protegida por trazabilidad, pero al no tener equipos activos en custodia puedes cambiar su estado a <strong>Egresado</strong> o <strong>Activo</strong> directamente aquí.</span>
+                   </div>`
+                : ''));
 
     body.innerHTML = `
-        <form id="form-modal-colab" class="modal-form">
-            <input type="hidden" name="id" value="${col.id}">
-            <input type="hidden" name="tipo" value="${escaparHtml(col.tipo || 'Persona')}">
+        <form id="form-modal-colab" class="modal-form" novalidate>
+            <input type="hidden" name="id" value="${col ? col.id : ''}">
+            ${!esNuevo ? `<input type="hidden" name="tipo" value="${escaparHtml(tipoActual)}">` : ''}
             ${estadoBloqueado ? `<input type="hidden" name="estado" value="${escaparHtml(col.estado || 'activo')}">` : ''}
 
-            ${avisoProteccion}
+            ${avisoSuperior}
+
+            ${esNuevo ? `
+            <div class="form-group">
+                <label for="col-m-tipo">Tipo de registro</label>
+                <select id="col-m-tipo" name="tipo">
+                    <option value="Persona" selected>Persona</option>
+                    <option value="Area">Área / Departamento</option>
+                </select>
+            </div>` : ''}
 
             <div class="grid-2">
                 <div class="form-group">
-                    <label for="col-m-nombre">${esPersona ? 'Nombre' : 'Nombre del área'} <span class="required-mark">*</span></label>
-                    <input type="text" id="col-m-nombre" name="nombre" maxlength="120" required value="${escaparHtml(col.nombre || '')}">
+                    <label for="col-m-nombre" id="col-m-lbl-nombre">${esPersonaInicial ? 'Nombre' : 'Nombre del área'} <span class="required-mark">*</span></label>
+                    <input type="text" id="col-m-nombre" name="nombre" maxlength="120" required value="${escaparHtml(col?.nombre || '')}" placeholder="${esPersonaInicial ? 'Ej: María José' : 'Ej: Recepción / Operaciones'}">
                 </div>
-                ${esPersona ? `
-                <div class="form-group">
+                <div class="form-group" id="col-m-wrap-apellido" ${esPersonaInicial ? '' : 'hidden'}>
                     <label for="col-m-apellido">Apellido <span class="required-mark">*</span></label>
-                    <input type="text" id="col-m-apellido" name="apellido" maxlength="120" required value="${escaparHtml(col.apellido || '')}">
-                </div>` : ''}
+                    <input type="text" id="col-m-apellido" name="apellido" maxlength="120" ${esPersonaInicial ? 'required' : ''} value="${escaparHtml(col?.apellido || '')}" placeholder="Ej: Pérez Gómez">
+                </div>
             </div>
 
-            ${esPersona ? `
-            <div class="grid-3">
-                <div class="form-group">
-                    <label for="col-m-ced-num">Cédula ${tieneHistorial ? '<span class="label-optional">(bloqueada)</span>' : ''}</label>
-                    <div class="cedula-input-group">
-                        <select id="col-m-ced-pref" class="cedula-prefix-select" ${tieneHistorial ? 'disabled class="cedula-prefix-select is-locked-field"' : ''}>
-                            <option value="V" ${prefijo !== 'E' ? 'selected' : ''}>V-</option>
-                            <option value="E" ${prefijo === 'E' ? 'selected' : ''}>E-</option>
-                        </select>
-                        <input type="text" id="col-m-ced-num" inputmode="numeric" maxlength="10" value="${escaparHtml(numero)}" ${tieneHistorial ? 'readonly class="is-locked-field"' : ''}>
+            <div id="col-m-wrap-persona-extra" ${esPersonaInicial ? '' : 'hidden'} style="display:flex;flex-direction:column;gap:14px;">
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="col-m-ced-num">Cédula ${tieneHistorial ? '<span class="label-optional">(bloqueada)</span>' : '<span class="label-optional">(opcional)</span>'}</label>
+                        <div class="cedula-input-group">
+                            <select id="col-m-ced-pref" class="cedula-prefix-select" ${tieneHistorial ? 'disabled class="cedula-prefix-select is-locked-field"' : ''}>
+                                <option value="V" ${prefijo !== 'E' ? 'selected' : ''}>V-</option>
+                                <option value="E" ${prefijo === 'E' ? 'selected' : ''}>E-</option>
+                            </select>
+                            <input type="text" id="col-m-ced-num" inputmode="numeric" maxlength="10" value="${escaparHtml(numero)}" placeholder="12345678" ${tieneHistorial ? 'readonly class="is-locked-field"' : ''}>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="col-m-cargo">Cargo <span class="label-optional">(opcional)</span></label>
+                        <input type="text" id="col-m-cargo" name="cargo" maxlength="120" value="${escaparHtml(col?.cargo || '')}" placeholder="Ej: Coordinador de Operaciones">
                     </div>
                 </div>
                 <div class="form-group">
-                    <label for="col-m-cargo">Cargo</label>
-                    <input type="text" id="col-m-cargo" name="cargo" maxlength="120" value="${escaparHtml(col.cargo || '')}" placeholder="Ej: Coordinador de Operaciones">
+                    <label for="col-m-sup-input">Supervisor directo <span class="label-optional">(de BD · opcional)</span></label>
+                    <input type="hidden" id="col-m-sup-id" name="supervisor_id" value="${supSeleccionado.id || ''}">
+                    <div class="supervisor-picker-wrap" id="col-m-sup-wrap">
+                        <div id="col-m-sup-chip" class="supervisor-selected-chip" ${supSeleccionado.id ? '' : 'hidden'}>
+                            <span class="sup-chip-label">
+                                <i class="fa-solid fa-user-tie" aria-hidden="true"></i>
+                                <span id="col-m-sup-chip-text">${escaparHtml(supSeleccionado.nombre)}</span>
+                            </span>
+                            <button type="button" id="col-m-sup-clear" class="sup-chip-clear" title="Quitar supervisor seleccionado" aria-label="Quitar supervisor seleccionado">
+                                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <div class="search-input-box" id="col-m-sup-search-box" ${supSeleccionado.id ? 'hidden' : ''}>
+                            <i class="fa-solid fa-magnifying-glass search-ico" aria-hidden="true"></i>
+                            <input type="text" id="col-m-sup-input" maxlength="120" autocomplete="off" placeholder="Buscar por nombre, apellido, cargo o empresa...">
+                        </div>
+                        <div id="col-m-sup-dropdown" class="autocomplete-dropdown supervisor-dropdown" hidden></div>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="col-m-sup">Supervisor directo <span class="label-optional">(de BD)</span></label>
-                    <input type="text" id="col-m-sup-filtro" autocomplete="off" placeholder="Filtrar supervisor por nombre o cargo..." style="margin-bottom:6px;min-height:36px;font-size:0.82rem;">
-                    <select id="col-m-sup" name="supervisor_id">
-                        <option value="">Sin supervisor asignado</option>
-                        ${opcionSupActualExtra}
-                        ${supervisoresDisponibles.map((s) => {
-                            const nom = [s.nombre, s.apellido].filter(Boolean).join(' ');
-                            const desc = s.cargo ? `${nom} — ${s.cargo}` : nom;
-                            return `<option value="${s.id}" ${supIdActual === Number(s.id) ? 'selected' : ''}>${escaparHtml(desc)}</option>`;
-                        }).join('')}
-                    </select>
-                </div>
-            </div>` : ''}
+            </div>
 
             <div class="grid-2">
                 <div class="form-group">
                     <label for="col-m-emp">Empresa</label>
                     <select id="col-m-emp" name="empresa_id">
                         <option value="">Sin especificar</option>
-                        ${empresas.map((e) => `<option value="${e.id}" ${Number(col.empresa_id) === Number(e.id) ? 'selected' : ''}>${escaparHtml(e.nombre)}</option>`).join('')}
+                        ${empresas.map((e) => `<option value="${e.id}" ${empresaInicialId === Number(e.id) ? 'selected' : ''}>${escaparHtml(e.nombre)}</option>`).join('')}
                     </select>
                 </div>
                 <div class="form-group">
                     <label for="col-m-sede">Sede</label>
                     <select id="col-m-sede" name="sede_id">
                         <option value="">Sin especificar</option>
-                        ${sedes.filter((s) => Number(s.activa) !== 0 || Number(s.id) === Number(col.sede_id)).map((s) => `<option value="${s.id}" ${Number(col.sede_id) === Number(s.id) ? 'selected' : ''}>${escaparHtml(s.nombre)}</option>`).join('')}
+                        ${listaSedesRender.map((s) => `<option value="${s.id}" ${sedeInicialId === Number(s.id) ? 'selected' : ''}>${escaparHtml(s.nombre)}</option>`).join('')}
                     </select>
                 </div>
             </div>
 
             <div class="grid-2">
                 <div class="form-group">
-                    <label for="col-m-correo">Correo corporativo</label>
-                    <input type="text" id="col-m-correo" name="correo_corporativo" maxlength="160" value="${escaparHtml(col.correo_corporativo || '')}" placeholder="usuario@empresa.com">
+                    <label for="col-m-correo">Correo corporativo <span class="label-optional">(opcional)</span></label>
+                    <input type="text" id="col-m-correo" name="correo_corporativo" maxlength="160" value="${escaparHtml(col?.correo_corporativo || '')}" placeholder="Dejar vacío si no posee correo">
                 </div>
                 <div class="form-group">
                     <label for="col-m-estado">Estado ${estadoBloqueado ? '<span class="label-optional">(con equipos activos)</span>' : ''}</label>
                     <select id="col-m-estado" name="estado" ${estadoBloqueado ? 'disabled class="is-locked-field"' : ''}>
-                        <option value="activo" ${col.estado !== 'egresado' ? 'selected' : ''}>Activo</option>
-                        <option value="egresado" ${col.estado === 'egresado' ? 'selected' : ''}>Egresado</option>
+                        <option value="activo" ${col?.estado !== 'egresado' ? 'selected' : ''}>Activo</option>
+                        <option value="egresado" ${col?.estado === 'egresado' ? 'selected' : ''}>Egresado</option>
                     </select>
                 </div>
             </div>
 
-            <div class="form-group" id="col-m-wrap-fecha-egreso" ${col.estado === 'egresado' ? '' : 'hidden'}>
-                <label for="col-m-fecha-egreso">Fecha de egreso</label>
-                <input type="date" id="col-m-fecha-egreso" name="fecha_egreso" value="${escaparHtml(col.fecha_egreso || obtenerFechaLocalIso())}">
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="col-m-fecha-ingreso">Fecha de ingreso <span class="label-optional">(opcional)</span></label>
+                    <input type="date" id="col-m-fecha-ingreso" name="fecha_ingreso" value="${escaparHtml(col?.fecha_ingreso || (esNuevo ? obtenerFechaLocalIso() : ''))}">
+                </div>
+                <div class="form-group" id="col-m-wrap-fecha-egreso" ${col?.estado === 'egresado' ? '' : 'hidden'}>
+                    <label for="col-m-fecha-egreso">Fecha de egreso</label>
+                    <input type="date" id="col-m-fecha-egreso" name="fecha_egreso" value="${escaparHtml(col?.fecha_egreso || obtenerFechaLocalIso())}">
+                </div>
             </div>
 
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline btn-auto" data-close-modal>Cancelar</button>
                 <button type="submit" class="btn btn-primary-sm btn-auto">
-                    <i class="fa-solid fa-floppy-disk"></i> Guardar cambios
+                    <i class="fa-solid fa-floppy-disk"></i> ${esNuevo ? 'Registrar colaborador' : 'Guardar cambios'}
                 </button>
             </div>
         </form>
     `;
 
     modal.hidden = false;
+
+    const selTipo = body.querySelector('#col-m-tipo');
+    const lblNombre = body.querySelector('#col-m-lbl-nombre');
+    const inpNombre = body.querySelector('#col-m-nombre');
+    const wrapApellido = body.querySelector('#col-m-wrap-apellido');
+    const inpApellido = body.querySelector('#col-m-apellido');
+    const wrapPersonaExtra = body.querySelector('#col-m-wrap-persona-extra');
+
+    selTipo?.addEventListener('change', (e) => {
+        tipoActual = e.target.value === 'Area' ? 'Area' : 'Persona';
+        const esPer = tipoActual === 'Persona';
+        if (lblNombre) {
+            lblNombre.innerHTML = `${esPer ? 'Nombre' : 'Nombre del área'} <span class="required-mark">*</span>`;
+        }
+        if (inpNombre) {
+            inpNombre.placeholder = esPer ? 'Ej: María José' : 'Ej: Recepción / Operaciones';
+        }
+        if (wrapApellido) wrapApellido.hidden = !esPer;
+        if (inpApellido) inpApellido.required = esPer;
+        if (wrapPersonaExtra) wrapPersonaExtra.hidden = !esPer;
+    });
+
+    const selEmp = body.querySelector('#col-m-emp');
+    const selSede = body.querySelector('#col-m-sede');
+    selEmp?.addEventListener('change', (e) => {
+        if (!selSede) return;
+        const empId = e.target.value ? Number(e.target.value) : null;
+        const prevSede = selSede.value;
+        const filtradas = empId
+            ? obtenerSedesParaEmpresa(empId)
+            : sedes.filter((s) => Number(s.activa) !== 0);
+        selSede.innerHTML = '<option value="">Sin especificar</option>' + filtradas.map(
+            (s) => `<option value="${s.id}" ${String(s.id) === String(prevSede) ? 'selected' : ''}>${escaparHtml(s.nombre)}</option>`
+        ).join('');
+    });
 
     const inpNum = body.querySelector('#col-m-ced-num');
     inpNum?.addEventListener('input', (e) => {
@@ -1080,25 +1171,25 @@ async function abrirModalEditarColaborador(col) {
         if (wrapFechaEgr) wrapFechaEgr.hidden = e.target.value !== 'egresado';
     });
 
-    // Filtro instantáneo para la lista de supervisores activos
-    const inpSupFiltro = body.querySelector('#col-m-sup-filtro');
-    const selSup = body.querySelector('#col-m-sup');
-    inpSupFiltro?.addEventListener('input', (e) => {
-        if (!selSup) return;
-        const valSel = selSup.value;
-        const tokens = e.target.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        const filtrados = supervisoresDisponibles.filter((s) => {
-            if (!tokens.length) return true;
-            const txt = `${s.nombre || ''} ${s.apellido || ''} ${s.cargo || ''} ${s.cedula || ''}`.toLowerCase();
-            return tokens.every((t) => txt.includes(t));
-        });
-        selSup.innerHTML = `<option value="">Sin supervisor asignado</option>${opcionSupActualExtra}` + filtrados.map((s) => {
-            const nom = [s.nombre, s.apellido].filter(Boolean).join(' ');
-            const desc = s.cargo ? `${nom} — ${s.cargo}` : nom;
-            return `<option value="${s.id}" ${String(s.id) === String(valSel) ? 'selected' : ''}>${escaparHtml(desc)}</option>`;
-        }).join('');
-        if (valSel && selSup.querySelector(`option[value="${CSS.escape(valSel)}"]`)) {
-            selSup.value = valSel;
+    // Combobox inteligente de Supervisor Directo (orden independiente + sin acentos)
+    const inpSupHiddenId = body.querySelector('#col-m-sup-id');
+    comboboxSupervisorModal = crearComboboxSupervisor({
+        wrapEl: body.querySelector('#col-m-sup-wrap'),
+        inputEl: body.querySelector('#col-m-sup-input'),
+        dropdownEl: body.querySelector('#col-m-sup-dropdown'),
+        chipEl: body.querySelector('#col-m-sup-chip'),
+        chipTextEl: body.querySelector('#col-m-sup-chip-text'),
+        searchBoxEl: body.querySelector('#col-m-sup-search-box'),
+        btnClearEl: body.querySelector('#col-m-sup-clear'),
+        getExcluirId: () => col?.id || null,
+        getSeleccionActual: () => supSeleccionado,
+        onSelect: ({ id, nombre }) => {
+            supSeleccionado = { id, nombre };
+            if (inpSupHiddenId) inpSupHiddenId.value = String(id);
+        },
+        onClear: () => {
+            supSeleccionado = { id: null, nombre: '' };
+            if (inpSupHiddenId) inpSupHiddenId.value = '';
         }
     });
 
@@ -1108,18 +1199,67 @@ async function abrirModalEditarColaborador(col) {
         const btn = form.querySelector('button[type="submit"]');
         const fd = new FormData(form);
         const payload = Object.fromEntries(fd.entries());
+        const esPersonaEnvio = (payload.tipo || tipoActual) !== 'Area';
 
-        if (esPersona) {
+        const nombreTrim = String(payload.nombre || '').trim();
+        if (!nombreTrim) {
+            mostrarToast(esPersonaEnvio ? 'Ingresa el nombre del colaborador.' : 'Ingresa el nombre del área.', 'error');
+            body.querySelector('#col-m-nombre')?.focus();
+            return;
+        }
+        payload.nombre = nombreTrim;
+
+        if (esPersonaEnvio) {
+            const apellidoTrim = String(payload.apellido || '').trim();
+            if (!apellidoTrim) {
+                mostrarToast('Ingresa el apellido del colaborador.', 'error');
+                body.querySelector('#col-m-apellido')?.focus();
+                return;
+            }
+            payload.apellido = apellidoTrim;
+
             const p = body.querySelector('#col-m-ced-pref')?.value || 'V';
-            const n = body.querySelector('#col-m-ced-num')?.value || '';
+            const n = String(body.querySelector('#col-m-ced-num')?.value || '').trim();
+            if (!tieneHistorial && n !== '' && !/^\d{6,10}$/.test(n)) {
+                mostrarToast('La cédula debe tener entre 6 y 10 dígitos numéricos (o déjala vacía).', 'error');
+                body.querySelector('#col-m-ced-num')?.focus();
+                return;
+            }
             payload.cedula = tieneHistorial ? col.cedula : combinarCedulaVE(p, n);
+        } else {
+            payload.apellido = '';
+            payload.cedula = '';
+            payload.cargo = '';
+            payload.supervisor_id = '';
+        }
+
+        const correoTrim = String(payload.correo_corporativo || '').trim().toLowerCase();
+        if (correoTrim && !esCorreoValido(correoTrim)) {
+            mostrarToast('El formato del correo corporativo no es válido (ej: usuario@empresa.com).', 'error');
+            body.querySelector('#col-m-correo')?.focus();
+            return;
+        }
+        payload.correo_corporativo = correoTrim || null;
+
+        if (payload.estado !== 'egresado') {
+            delete payload.fecha_egreso;
         }
 
         btn.disabled = true;
         try {
             await guardarColaborador(payload);
+            invalidarCacheSupervisores();
+            if (comboboxSupervisorModal) {
+                comboboxSupervisorModal.destruir();
+                comboboxSupervisorModal = null;
+            }
             modal.hidden = true;
-            mostrarToast('Datos del colaborador actualizados correctamente.', 'success');
+            mostrarToast(
+                esNuevo
+                    ? 'Colaborador registrado correctamente.'
+                    : 'Datos del colaborador actualizados correctamente.',
+                'success'
+            );
             await onInventarioCambioCb();
             await cargarTablaColaboradores();
         } catch (err) {
@@ -1128,6 +1268,10 @@ async function abrirModalEditarColaborador(col) {
             btn.disabled = false;
         }
     });
+}
+
+function abrirModalEditarColaborador(col) {
+    return abrirModalColaborador(col);
 }
 
 // ============================================================================
@@ -1272,10 +1416,10 @@ async function abrirModalReemplazoEquipo(col) {
     body.querySelector('#sw-stock-filtro')?.addEventListener('input', (e) => {
         const sel = body.querySelector('#sw-stock-select');
         if (!sel) return;
-        const tokens = e.target.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const tokens = normalizarTextoBusqueda(e.target.value).split(' ').filter(Boolean);
         const filtrados = stockDisponible.filter((eq) => {
             if (!tokens.length) return true;
-            const txt = `${eq.tipo || ''} ${eq.marca || ''} ${eq.modelo || ''} ${eq.serial || ''} ${eq.empresa_nombre || ''}`.toLowerCase();
+            const txt = normalizarTextoBusqueda(`${eq.tipo || ''} ${eq.marca || ''} ${eq.modelo || ''} ${eq.serial || ''} ${eq.empresa_nombre || ''} ${eq.sede_nombre || ''}`);
             return tokens.every((t) => txt.includes(t));
         });
         sel.innerHTML = filtrados.length
@@ -1338,6 +1482,8 @@ export function inicializarEventosInventario({ onIniciarEgreso, onIniciarEntrega
     onIniciarEntregaAdicionalCb = onIniciarEntregaAdicional || (() => {});
     onInventarioCambioCb = onInventarioCambio;
 
+    actualizarBotonAccionPrincipalInventario();
+
     document.querySelectorAll('.inv-subtab-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
             subtabInv = btn.dataset.invTab;
@@ -1357,6 +1503,7 @@ export function inicializarEventosInventario({ onIniciarEgreso, onIniciarEntrega
         btn.addEventListener('click', () => {
             filtroEstadoEq = btn.dataset.estado;
             document.querySelectorAll('.inv-eq-pill').forEach((b) => b.classList.toggle('active', b === btn));
+            actualizarBotonAccionPrincipalInventario();
             cargarTablaEquipos({ resetPagina: true });
         });
     });
@@ -1365,11 +1512,18 @@ export function inicializarEventosInventario({ onIniciarEgreso, onIniciarEntrega
         btn.addEventListener('click', () => {
             filtroEstadoCol = btn.dataset.estado;
             document.querySelectorAll('.inv-col-pill').forEach((b) => b.classList.toggle('active', b === btn));
+            actualizarBotonAccionPrincipalInventario();
             cargarTablaColaboradores({ resetPagina: true });
         });
     });
 
-    document.getElementById('btn-nuevo-equipo-inv')?.addEventListener('click', () => abrirModalEquipo(null));
+    document.getElementById('btn-nuevo-equipo-inv')?.addEventListener('click', () => {
+        if (subtabInv === 'colaboradores') {
+            abrirModalColaborador(null);
+        } else {
+            abrirModalEquipo(null);
+        }
+    });
 
     document.getElementById('btn-export-inv-xlsx')?.addEventListener('click', () => {
         const esEq = subtabInv === 'equipos';

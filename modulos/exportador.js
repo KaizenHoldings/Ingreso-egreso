@@ -1,6 +1,6 @@
 // modulos/exportador.js - Servicio local de exportación a PDF e impresión nativa
 import { generarNombreArchivoPdf } from './formato.js';
-import { construirPaginasActa } from './plantillas.js?v=20261211c';
+import { construirPaginasActa } from './plantillas.js?v=20261217a';
 
 /**
  * Pre-decodifica en memoria todas las imágenes presentes en el HTML
