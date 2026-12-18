@@ -775,6 +775,20 @@ if ($method === 'POST') {
     if (!$empVal || (int) $empVal['activa'] !== 1) {
         json_error('La empresa emisora seleccionada no existe o está inactiva.', 400);
     }
+    if ($sedeId !== null) {
+        $stmtSedeVal = $pdo->prepare('SELECT id FROM sedes WHERE id = ?');
+        $stmtSedeVal->execute([$sedeId]);
+        if (!$stmtSedeVal->fetch()) {
+            json_error('La sede seleccionada no existe en la base de datos.', 400);
+        }
+    }
+    if ($responsableId !== null) {
+        $stmtRespVal = $pdo->prepare('SELECT id FROM responsables_ti WHERE id = ?');
+        $stmtRespVal->execute([$responsableId]);
+        if (!$stmtRespVal->fetch()) {
+            json_error('El responsable TI seleccionado no existe en la base de datos.', 400);
+        }
+    }
 
     $colaboradorId = !empty($input['colaboradorId']) ? (int) $input['colaboradorId'] : null;
     $egresoManualExcepcional = !empty($input['egresoManualExcepcional']);

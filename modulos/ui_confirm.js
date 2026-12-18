@@ -55,6 +55,7 @@ export function confirmarAccionPokaYoke({
                 <div class="form-group">
                     <label for="confirm-motivo-input">Motivo obligatorio <span class="required-mark">*</span> <span class="label-optional">(mínimo ${minMotivo} caracteres)</span></label>
                     <textarea id="confirm-motivo-input" rows="2" maxlength="255" placeholder="Explica claramente el motivo de esta acción..."></textarea>
+                    <small id="confirm-motivo-hint" class="field-hint-sm" style="margin-top:4px;display:block;"></small>
                 </div>
               `
             : '';
@@ -90,12 +91,24 @@ export function confirmarAccionPokaYoke({
         const btnOk = box.querySelector('#confirm-btn-ok');
         const btnCancel = box.querySelector('#confirm-btn-cancel');
         const inpMotivo = box.querySelector('#confirm-motivo-input');
+        const hintMotivo = box.querySelector('#confirm-motivo-hint');
         const inpTexto = box.querySelector('#confirm-typed-input');
 
         const validarHabilitado = () => {
             let ok = true;
             if (requerirMotivo && inpMotivo) {
-                if (inpMotivo.value.trim().length < minMotivo) ok = false;
+                const len = inpMotivo.value.trim().length;
+                if (len < minMotivo) {
+                    ok = false;
+                    if (hintMotivo) {
+                        const faltan = minMotivo - len;
+                        hintMotivo.textContent = `Escribe al menos ${minMotivo} caracteres para habilitar el botón (faltan ${faltan}).`;
+                        hintMotivo.style.color = '#b45309';
+                    }
+                } else if (hintMotivo) {
+                    hintMotivo.textContent = `Motivo válido (${len} caracteres).`;
+                    hintMotivo.style.color = '#047857';
+                }
             }
             if (requerirTexto && inpTexto) {
                 if (inpTexto.value.trim().toUpperCase() !== requerirTexto.trim().toUpperCase()) ok = false;

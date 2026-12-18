@@ -335,14 +335,29 @@ if ($method === 'POST') {
         validar_fecha_razonable_colab($fechaIngresoIn, 'fecha de ingreso');
     }
 
-    if ($nombre === '') {
-        json_error('El nombre del colaborador es obligatorio.', 400);
+    if ($nombre === '' || mb_strlen($nombre, 'UTF-8') > 120) {
+        json_error('El nombre del colaborador es obligatorio (máximo 120 caracteres).', 400);
+    }
+    if ($tipo === 'Persona') {
+        if ($apellido === '' || mb_strlen($apellido, 'UTF-8') > 120) {
+            json_error('El apellido del colaborador es obligatorio (máximo 120 caracteres).', 400);
+        }
+        if (mb_strlen($cargo, 'UTF-8') > 120) {
+            json_error('El cargo del colaborador no puede exceder 120 caracteres.', 400);
+        }
     }
     if ($empresaId !== null) {
         $stmtEmp = $pdo->prepare('SELECT id, activa FROM empresas WHERE id = ?');
         $stmtEmp->execute([$empresaId]);
         if (!$stmtEmp->fetch()) {
             json_error('La empresa seleccionada no existe en la base de datos.', 400);
+        }
+    }
+    if ($sedeId !== null) {
+        $stmtSed = $pdo->prepare('SELECT id FROM sedes WHERE id = ?');
+        $stmtSed->execute([$sedeId]);
+        if (!$stmtSed->fetch()) {
+            json_error('La sede seleccionada no existe en la base de datos.', 400);
         }
     }
     if ($tipo === 'Persona' && $cedula !== '' && !preg_match('/^[VE]-\d{6,10}$/', $cedula)) {
@@ -353,6 +368,13 @@ if ($method === 'POST') {
         $stmtDup->execute([$cedula, $id, $id]);
         if ($stmtDup->fetch()) {
             json_error("Ya existe un colaborador registrado con la cédula $cedula.", 409);
+        }
+    }
+    if ($correo !== null) {
+        $stmtDupCor = $pdo->prepare('SELECT id FROM colaboradores WHERE LOWER(correo_corporativo) = LOWER(?) AND (? IS NULL OR id <> ?)');
+        $stmtDupCor->execute([$correo, $id, $id]);
+        if ($stmtDupCor->fetch()) {
+            json_error("Ya existe un colaborador registrado con el correo corporativo $correo.", 409);
         }
     }
 
@@ -371,7 +393,8 @@ if ($method === 'POST') {
         $stmtHist->execute([$id, $id]);
         $tieneHistorial = ((int) $stmtHist->fetchColumn()) > 0;
 
-        if ($tieneHistorial && $cedula !== normalizar_cedula_ve((string) $actual['cedula'])) {
+        $cedulaPrevia = normalizar_cedula_ve((string) $actual['cedula']);
+        if ($tieneHistorial && $cedulaPrevia !== '' && $cedula !== $cedulaPrevia) {
             json_error('No puedes cambiar la cédula de un colaborador que ya tiene historial de actas o equipos.', 409);
         }
 
@@ -413,6 +436,9 @@ if ($method === 'POST') {
              WHERE id = ?'
         );
         $upd->execute([$tipo, $nombre, $apellido, $cedula, $cargo, $supervisorId, $supervisor, $correoDb, $empresaId, $sedeId, $estadoFinal, $fechaIngresoFinal, $fechaEgresoFinal, $id]);
+        $nombreCompletoActualizado = trim($nombre . ($apellido !== '' ? ' ' . $apellido : ''));
+        $pdo->prepare('UPDATE colaboradores SET supervisor = ? WHERE supervisor_id = ?')
+            ->execute([$nombreCompletoActualizado, $id]);
         $targetId = $id;
     } else {
         $fechaIngresoFinal = $fechaIngresoIn !== '' ? $fechaIngresoIn : date('Y-m-d');
@@ -446,6 +472,12 @@ if ($method === 'DELETE') {
         json_error('ID de colaborador inválido.', 400);
     }
 
+    $stmtEx = $pdo->prepare('SELECT id FROM colaboradores WHERE id = ?');
+    $stmtEx->execute([$id]);
+    if (!$stmtEx->fetch()) {
+        json_error('Colaborador no encontrado.', 404);
+    }
+
     // Poka-Yoke: jamás borrar colaboradores con equipos asignados, historial de equipos o actas emitidas
     $stmtAsig = $pdo->prepare('SELECT COUNT(*) FROM asignaciones_equipo WHERE colaborador_id = ?');
     $stmtAsig->execute([$id]);
@@ -462,6 +494,7 @@ if ($method === 'DELETE') {
         );
     }
 
+    $pdo->prepare("UPDATE colaboradores SET supervisor = '' WHERE supervisor_id = ?")->execute([$id]);
     $pdo->prepare('DELETE FROM colaboradores WHERE id = ?')->execute([$id]);
     json_ok(['deleted' => $id]);
 }

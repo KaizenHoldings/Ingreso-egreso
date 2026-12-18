@@ -54,10 +54,34 @@ if ($method === 'POST') {
     $nombre = trim(preg_replace('/\s+/', ' ', (string) ($input['nombre'] ?? '')) ?? '');
     $cargo = trim(preg_replace('/\s+/', ' ', (string) ($input['cargo'] ?? 'Soporte IT')) ?? '');
     $esDefault = !empty($input['es_default']) ? 1 : 0;
-    $activo = isset($input['activo']) ? ((int) $input['activo'] ? 1 : 0) : 1;
+    $tieneActivoEnInput = array_key_exists('activo', $input) && $input['activo'] !== '';
+    $activo = $tieneActivoEnInput ? ((int) $input['activo'] ? 1 : 0) : 1;
 
     if ($nombre === '' || mb_strlen($nombre, 'UTF-8') > 150) {
         json_error('El nombre del responsable TI es obligatorio (máximo 150 caracteres).', 400);
+    }
+    if (mb_strlen($cargo, 'UTF-8') > 120) {
+        json_error('El cargo del responsable TI no puede exceder 120 caracteres.', 400);
+    }
+
+    if ($id) {
+        $stmtCur = $pdo->prepare('SELECT * FROM responsables_ti WHERE id = ?');
+        $stmtCur->execute([$id]);
+        $actual = $stmtCur->fetch();
+        if (!$actual) {
+            json_error('Responsable TI no encontrado.', 404);
+        }
+        $activo = $tieneActivoEnInput ? $activo : (int) $actual['activo'];
+        if ($activo === 0) {
+            if ((int) $actual['es_default'] === 1 || $esDefault === 1) {
+                json_error('No puedes desactivar al firmante predeterminado. Marca otro como predeterminado primero.', 409);
+            }
+            $otros = $pdo->prepare('SELECT COUNT(*) FROM responsables_ti WHERE activo = 1 AND id <> ?');
+            $otros->execute([$id]);
+            if ((int) $otros->fetchColumn() === 0) {
+                json_error('Debe permanecer al menos un responsable TI activo.', 409);
+            }
+        }
     }
 
     $stmtDup = $pdo->prepare('SELECT id FROM responsables_ti WHERE LOWER(nombre) = LOWER(?) AND (? IS NULL OR id <> ?)');

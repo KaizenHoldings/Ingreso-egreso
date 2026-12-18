@@ -9,7 +9,7 @@ $method = $_SERVER['REQUEST_METHOD'];
 
 function leer_config_global(PDO $pdo): array
 {
-    $rows = $pdo->query('SELECT clave, valor FROM configuracion_global')->fetchAll();
+    $rows = $pdo->query("SELECT clave, valor FROM configuracion_global WHERE clave <> 'auditoria_equipos_eliminados'")->fetchAll();
     $cfg = [
         'android_qr_path' => null,
         'ios_qr_path' => null,

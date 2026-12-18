@@ -44,9 +44,9 @@ import { exportarActaPdf, imprimirActa } from './modulos/exportador.js?v=2026121
 import { mostrarToast } from './modulos/ui_toast.js';
 import { confirmarAccionPokaYoke } from './modulos/ui_confirm.js';
 import { renderizarEditorEquipos } from './modulos/ui_equipos.js';
-import { renderizarVistaConfiguracion, inicializarEventosConfiguracion } from './modulos/ui_config.js?v=20261218e';
+import { renderizarVistaConfiguracion, inicializarEventosConfiguracion } from './modulos/ui_config.js?v=20261218f';
 import { cargarHistorialActas, inicializarEventosHistorial } from './modulos/ui_historial.js?v=20261218e';
-import { cargarVistaInventario, inicializarEventosInventario } from './modulos/ui_inventario.js?v=20261218e';
+import { cargarVistaInventario, inicializarEventosInventario } from './modulos/ui_inventario.js?v=20261218h';
 import {
     crearComboboxSupervisor,
     invalidarCacheSupervisores,

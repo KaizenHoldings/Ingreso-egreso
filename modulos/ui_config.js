@@ -398,6 +398,9 @@ function renderSedes(contenedor) {
                 <td>${escaparHtml(s.empresa_nombre || 'Todas las empresas')}</td>
                 <td class="td-actions-cell">
                     <div class="td-actions">
+                        <button type="button" class="btn btn-sm btn-outline btn-sede-editar" data-id="${s.id}" title="Editar nombre, dirección o empresa">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
                         ${!esDef && activa
                             ? `<button type="button" class="btn btn-sm btn-outline btn-sede-default" data-id="${s.id}" title="Marcar como predeterminada"><i class="fa-regular fa-star"></i> Predeterminar</button>`
                             : ''}
@@ -503,6 +506,13 @@ function renderSedes(contenedor) {
         }
     });
 
+    contenedor.querySelectorAll('.btn-sede-editar').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const s = sedes.find((item) => Number(item.id) === Number(btn.dataset.id));
+            if (s) abrirModalSede(s);
+        });
+    });
+
     contenedor.querySelectorAll('.btn-sede-default').forEach((btn) => {
         btn.addEventListener('click', async () => {
             const s = sedes.find((item) => Number(item.id) === Number(btn.dataset.id));
@@ -552,6 +562,83 @@ function renderSedes(contenedor) {
     });
 }
 
+function abrirModalSede(sede) {
+    const modal = document.getElementById('modal-app');
+    const title = document.getElementById('modal-app-title');
+    const body = document.getElementById('modal-app-body');
+    if (!modal || !title || !body || !sede) return;
+
+    const { empresas } = obtenerCatalogosApp();
+    const empActualId = sede.empresa_id ? Number(sede.empresa_id) : null;
+    const empresasDisponibles = empresas.filter((e) => Number(e.activa) !== 0 || Number(e.id) === empActualId);
+    const esDef = Number(sede.es_default) === 1;
+
+    modal.classList.remove('modal-wide');
+    title.textContent = `Editar sede · ${sede.nombre}`;
+    body.innerHTML = `
+        <form id="form-modal-sede" class="modal-form">
+            <div class="form-group">
+                <label for="sede-edit-nombre">Nombre de sede <span class="required-mark">*</span></label>
+                <input type="text" id="sede-edit-nombre" maxlength="150" required value="${escaparHtml(sede.nombre || '')}">
+            </div>
+            <div class="form-group">
+                <label for="sede-edit-dir">Dirección o referencia</label>
+                <input type="text" id="sede-edit-dir" maxlength="255" value="${escaparHtml(sede.direccion || '')}" placeholder="Ej: Torre Financiera, Piso 4">
+            </div>
+            <div class="form-group">
+                <label for="sede-edit-emp">Empresa asociada</label>
+                <select id="sede-edit-emp">
+                    <option value="">Todas las empresas (global)</option>
+                    ${empresasDisponibles.map((e) => `<option value="${e.id}" ${empActualId === Number(e.id) ? 'selected' : ''}>${escaparHtml(e.nombre)}${Number(e.activa) === 0 ? ' (Inactiva)' : ''}</option>`).join('')}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="toggle-switch">
+                    <input type="checkbox" id="sede-edit-default" ${esDef ? 'checked' : ''}>
+                    <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                    <span class="toggle-text">Establecer como sede predeterminada</span>
+                </label>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline btn-auto" data-close-modal>Cancelar</button>
+                <button type="submit" class="btn btn-primary-sm btn-auto">
+                    <i class="fa-solid fa-floppy-disk"></i> Guardar sede
+                </button>
+            </div>
+        </form>
+    `;
+    modal.hidden = false;
+    body.querySelector('#sede-edit-nombre')?.focus();
+
+    body.querySelector('#form-modal-sede')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = e.currentTarget.querySelector('button[type="submit"]');
+        const nombre = body.querySelector('#sede-edit-nombre').value.trim();
+        const direccion = body.querySelector('#sede-edit-dir').value.trim();
+        const empresa_id = body.querySelector('#sede-edit-emp').value || null;
+        const es_default = body.querySelector('#sede-edit-default').checked ? 1 : 0;
+        if (!nombre) return;
+        btn.disabled = true;
+        try {
+            await guardarSede({
+                id: Number(sede.id),
+                nombre,
+                direccion,
+                empresa_id,
+                es_default,
+                activa: Number(sede.activa) !== 0 ? 1 : 0
+            });
+            modal.hidden = true;
+            mostrarToast(`Sede "${nombre}" actualizada.`, 'success');
+            await onDatosActualizadosCb();
+        } catch (err) {
+            mostrarToast(err.message, 'error');
+        } finally {
+            btn.disabled = false;
+        }
+    });
+}
+
 function renderResponsables(contenedor) {
     const { responsablesTi } = obtenerCatalogosApp();
 
@@ -572,6 +659,9 @@ function renderResponsables(contenedor) {
                 <td>${escaparHtml(r.cargo || 'Soporte IT')}</td>
                 <td class="td-actions-cell">
                     <div class="td-actions">
+                        <button type="button" class="btn btn-sm btn-outline btn-resp-editar" data-id="${r.id}" title="Editar nombre o cargo">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
                         ${!esDef && activo
                             ? `<button type="button" class="btn btn-sm btn-outline btn-resp-default" data-id="${r.id}"><i class="fa-regular fa-star"></i> Predeterminar</button>`
                             : ''}
@@ -671,6 +761,13 @@ function renderResponsables(contenedor) {
         }
     });
 
+    contenedor.querySelectorAll('.btn-resp-editar').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const r = responsablesTi.find((item) => Number(item.id) === Number(btn.dataset.id));
+            if (r) abrirModalResponsable(r);
+        });
+    });
+
     contenedor.querySelectorAll('.btn-resp-default').forEach((btn) => {
         btn.addEventListener('click', async () => {
             const r = responsablesTi.find((item) => Number(item.id) === Number(btn.dataset.id));
@@ -720,6 +817,70 @@ function renderResponsables(contenedor) {
     });
 }
 
+function abrirModalResponsable(resp) {
+    const modal = document.getElementById('modal-app');
+    const title = document.getElementById('modal-app-title');
+    const body = document.getElementById('modal-app-body');
+    if (!modal || !title || !body || !resp) return;
+
+    const esDef = Number(resp.es_default) === 1;
+    modal.classList.remove('modal-wide');
+    title.textContent = `Editar firmante TI · ${resp.nombre}`;
+    body.innerHTML = `
+        <form id="form-modal-resp" class="modal-form">
+            <div class="form-group">
+                <label for="resp-edit-nombre">Nombre del firmante <span class="required-mark">*</span></label>
+                <input type="text" id="resp-edit-nombre" maxlength="150" required value="${escaparHtml(resp.nombre || '')}">
+            </div>
+            <div class="form-group">
+                <label for="resp-edit-cargo">Cargo / Rol</label>
+                <input type="text" id="resp-edit-cargo" maxlength="120" value="${escaparHtml(resp.cargo || '')}" placeholder="Ej: Analista de Infraestructura">
+            </div>
+            <div class="form-group">
+                <label class="toggle-switch">
+                    <input type="checkbox" id="resp-edit-default" ${esDef ? 'checked' : ''}>
+                    <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                    <span class="toggle-text">Marcar como firmante predeterminado</span>
+                </label>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline btn-auto" data-close-modal>Cancelar</button>
+                <button type="submit" class="btn btn-primary-sm btn-auto">
+                    <i class="fa-solid fa-floppy-disk"></i> Guardar firmante
+                </button>
+            </div>
+        </form>
+    `;
+    modal.hidden = false;
+    body.querySelector('#resp-edit-nombre')?.focus();
+
+    body.querySelector('#form-modal-resp')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = e.currentTarget.querySelector('button[type="submit"]');
+        const nombre = body.querySelector('#resp-edit-nombre').value.trim();
+        const cargo = body.querySelector('#resp-edit-cargo').value.trim();
+        const es_default = body.querySelector('#resp-edit-default').checked ? 1 : 0;
+        if (!nombre) return;
+        btn.disabled = true;
+        try {
+            await guardarResponsable({
+                id: Number(resp.id),
+                nombre,
+                cargo,
+                es_default,
+                activo: Number(resp.activo) !== 0 ? 1 : 0
+            });
+            modal.hidden = true;
+            mostrarToast(`Responsable "${nombre}" actualizado.`, 'success');
+            await onDatosActualizadosCb();
+        } catch (err) {
+            mostrarToast(err.message, 'error');
+        } finally {
+            btn.disabled = false;
+        }
+    });
+}
+
 function renderGlobal(contenedor) {
     const { configGlobal } = obtenerCatalogosApp();
 
@@ -734,7 +895,10 @@ function renderGlobal(contenedor) {
         <form id="form-config-global" class="card-inner-form">
             <div class="grid-2">
                 <div class="cfg-logo-slot">
-                    <div class="cfg-slot-head"><span>QR Authenticator — Android</span></div>
+                    <div class="cfg-slot-head">
+                        <span>QR Authenticator — Android</span>
+                        ${configGlobal.android_qr_path ? '<button type="button" class="btn btn-sm btn-soft-danger btn-quitar-qr" data-qr="android" title="Quitar QR Android"><i class="fa-regular fa-trash-can"></i> Quitar</button>' : ''}
+                    </div>
                     <div class="cfg-logo-stage cfg-qr-stage-lg">
                         ${configGlobal.android_qr_path
                             ? `<img src="${escaparHtml(configGlobal.android_qr_path)}" alt="QR Android">`
@@ -744,7 +908,10 @@ function renderGlobal(contenedor) {
                 </div>
 
                 <div class="cfg-logo-slot">
-                    <div class="cfg-slot-head"><span>QR Authenticator — iOS</span></div>
+                    <div class="cfg-slot-head">
+                        <span>QR Authenticator — iOS</span>
+                        ${configGlobal.ios_qr_path ? '<button type="button" class="btn btn-sm btn-soft-danger btn-quitar-qr" data-qr="ios" title="Quitar QR iOS"><i class="fa-regular fa-trash-can"></i> Quitar</button>' : ''}
+                    </div>
                     <div class="cfg-logo-stage cfg-qr-stage-lg">
                         ${configGlobal.ios_qr_path
                             ? `<img src="${escaparHtml(configGlobal.ios_qr_path)}" alt="QR iOS">`
@@ -766,6 +933,29 @@ function renderGlobal(contenedor) {
             </div>
         </form>
     `;
+
+    contenedor.querySelectorAll('.btn-quitar-qr').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const target = btn.dataset.qr;
+            const etiqueta = target === 'ios' ? 'iOS' : 'Android';
+            const conf = await confirmarAccionPokaYoke({
+                titulo: `Quitar QR Authenticator (${etiqueta})`,
+                mensaje: 'Se eliminará la imagen actual del QR global.',
+                textoConfirmar: 'Quitar imagen',
+                tono: 'warning'
+            });
+            if (!conf.confirmado) return;
+            const fd = new FormData();
+            fd.set(target === 'ios' ? 'quitar_ios_qr' : 'quitar_android_qr', '1');
+            try {
+                await guardarConfigGlobalFormData(fd);
+                mostrarToast(`QR ${etiqueta} eliminado.`, 'info');
+                await onDatosActualizadosCb();
+            } catch (err) {
+                mostrarToast(err.message, 'error');
+            }
+        });
+    });
 
     contenedor.querySelector('#form-config-global')?.addEventListener('submit', async (e) => {
         e.preventDefault();

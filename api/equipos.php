@@ -223,6 +223,7 @@ if ($method === 'GET') {
                     WHERE ax.equipo_id = eq.id
                       AND ax.condicion_devolucion IS NOT NULL
                       AND ax.condicion_devolucion <> ''
+                      AND LOWER(ax.condicion_devolucion) NOT IN ('anulación de acta', 'anulacion de acta')
                     ORDER BY ax.id DESC
                     LIMIT 1) AS ultima_condicion_devolucion
             FROM equipos eq
@@ -253,9 +254,8 @@ if ($method === 'POST') {
     $marca = trim(preg_replace('/\s+/', ' ', (string) ($input['marca'] ?? '')) ?? '');
     $modelo = trim(preg_replace('/\s+/', ' ', (string) ($input['modelo'] ?? '')) ?? '');
     $serial = normalizar_serial((string) ($input['serial'] ?? ''));
-    $estado = in_array((string) ($input['estado'] ?? 'disponible'), $estadosValidos, true)
-        ? (string) $input['estado']
-        : 'disponible';
+    $estadoRaw = (string) ($input['estado'] ?? 'disponible');
+    $estado = in_array($estadoRaw, $estadosValidos, true) ? $estadoRaw : 'disponible';
     $tieneCondicionInput = array_key_exists('condicion_actual', $input) && trim((string) $input['condicion_actual']) !== '';
     $condicion = $tieneCondicionInput ? trim((string) $input['condicion_actual']) : 'Buen estado';
     $empresaId = !empty($input['empresa_id']) ? (int) $input['empresa_id'] : null;
@@ -267,6 +267,20 @@ if ($method === 'POST') {
     }
     if (mb_strlen($marca, 'UTF-8') > 100 || mb_strlen($modelo, 'UTF-8') > 120 || mb_strlen($serial, 'UTF-8') > 120) {
         json_error('Marca, modelo o serial exceden la longitud máxima permitida.', 400);
+    }
+    if ($empresaId !== null) {
+        $stmtEmpVal = $pdo->prepare('SELECT id FROM empresas WHERE id = ?');
+        $stmtEmpVal->execute([$empresaId]);
+        if (!$stmtEmpVal->fetch()) {
+            json_error('La empresa propietaria seleccionada no existe.', 400);
+        }
+    }
+    if ($sedeId !== null) {
+        $stmtSedVal = $pdo->prepare('SELECT id FROM sedes WHERE id = ?');
+        $stmtSedVal->execute([$sedeId]);
+        if (!$stmtSedVal->fetch()) {
+            json_error('La sede seleccionada no existe.', 400);
+        }
     }
 
     // Poka-Yoke: equipos serializables requieren marca, modelo y serial al registrar en stock
@@ -324,28 +338,17 @@ if ($method === 'POST') {
         $stmtAsigAct->execute([$id]);
         $custodioActivo = $stmtAsigAct->fetchColumn();
 
-        $stmtManos = $pdo->prepare('SELECT COUNT(*) FROM asignaciones_equipo WHERE equipo_id = ?');
-        $stmtManos->execute([$id]);
-        $totalManos = (int) $stmtManos->fetchColumn();
-
         // Poka-Yoke: no permitir cambiar estado manualmente si está asignado
         if ($custodioActivo !== false) {
             if ($estado !== 'asignado') {
-                json_error("Este equipo está asignado a $custodioActivo. Para liberarlo debes emitir un Acta de Egreso.", 409);
+                json_error("Este equipo está asignado a $custodioActivo. Para liberarlo debes emitir un Acta de Egreso o Cambio.", 409);
             }
             $estado = 'asignado';
         } else {
             // Poka-Yoke: no permitir poner estado 'asignado' manualmente sin acta
             if ($estado === 'asignado') {
-                json_error('El estado "Asignado" solo puede establecerse mediante un Acta de Ingreso.', 400);
+                json_error('El estado "Asignado" solo puede establecerse mediante un Acta de Ingreso o Cambio.', 400);
             }
-        }
-
-        // Poka-Yoke: si el equipo ya tiene historial y YA poseía serial, no permitir alterarlo
-        // (si nació sin serial [REVISAR], se permite completarlo por primera vez)
-        $serialPrevio = normalizar_serial((string) $actual['serial']);
-        if ($totalManos > 0 && $serialPrevio !== '' && $serial !== $serialPrevio) {
-            json_error('No puedes cambiar el serial de un equipo que ya tiene historial de custodia en actas.', 409);
         }
 
         // Poka-Yoke: exigir nota técnica al pasar a reparación o baja

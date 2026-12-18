@@ -64,10 +64,42 @@ if ($method === 'POST') {
         ? (int) $input['empresa_id']
         : null;
     $esDefault = !empty($input['es_default']) ? 1 : 0;
-    $activa = isset($input['activa']) ? ((int) $input['activa'] ? 1 : 0) : 1;
+    $tieneActivaEnInput = array_key_exists('activa', $input) && $input['activa'] !== '';
+    $activa = $tieneActivaEnInput ? ((int) $input['activa'] ? 1 : 0) : 1;
 
     if ($nombre === '' || mb_strlen($nombre, 'UTF-8') > 150) {
         json_error('El nombre de la sede es obligatorio (máximo 150 caracteres).', 400);
+    }
+    if (mb_strlen($direccion, 'UTF-8') > 255) {
+        json_error('La dirección o referencia no puede exceder 255 caracteres.', 400);
+    }
+    if ($empresaId !== null) {
+        $stmtEmp = $pdo->prepare('SELECT id FROM empresas WHERE id = ?');
+        $stmtEmp->execute([$empresaId]);
+        if (!$stmtEmp->fetch()) {
+            json_error('La empresa asociada seleccionada no existe.', 400);
+        }
+    }
+
+    $actual = null;
+    if ($id) {
+        $stmtCur = $pdo->prepare('SELECT * FROM sedes WHERE id = ?');
+        $stmtCur->execute([$id]);
+        $actual = $stmtCur->fetch();
+        if (!$actual) {
+            json_error('Sede no encontrada.', 404);
+        }
+        $activa = $tieneActivaEnInput ? $activa : (int) $actual['activa'];
+        if ($activa === 0) {
+            if ((int) $actual['es_default'] === 1 || $esDefault === 1) {
+                json_error('No puedes desactivar la sede predeterminada. Marca otra sede como predeterminada primero.', 409);
+            }
+            $otras = $pdo->prepare('SELECT COUNT(*) FROM sedes WHERE activa = 1 AND id <> ?');
+            $otras->execute([$id]);
+            if ((int) $otras->fetchColumn() === 0) {
+                json_error('Debe permanecer al menos una sede activa en el sistema.', 409);
+            }
+        }
     }
 
     // Evitar sede duplicada con mismo nombre y alcance

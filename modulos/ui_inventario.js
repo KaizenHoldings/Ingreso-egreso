@@ -23,7 +23,7 @@ import {
 import { escaparHtml, formatearFechaActa, obtenerFechaLocalIso } from './formato.js?v=20261218c';
 import { dividirCedulaVE, combinarCedulaVE, esCorreoValido } from './validacion.js?v=20261218c';
 import { mostrarToast } from './ui_toast.js';
-import { confirmarAccionPokaYoke } from './ui_confirm.js';
+import { confirmarAccionPokaYoke } from './ui_confirm.js?v=20261218g';
 import { crearEstadoPaginacion, paginarLista, renderizarPaginacion } from './ui_paginacion.js';
 import {
     crearComboboxSupervisor,
@@ -282,6 +282,7 @@ function renderizarPaginaEquipos() {
                     4800
                 );
                 await onInventarioCambioCb();
+                actualizarKpisInventario();
                 await cargarTablaEquipos();
             } catch (err) {
                 mostrarToast(err.message, 'error', 5200);
@@ -479,6 +480,7 @@ function renderizarPaginaColaboradores() {
                 await eliminarColaborador(Number(col.id));
                 mostrarToast('Colaborador eliminado.', 'info');
                 await onInventarioCambioCb();
+                actualizarKpisInventario();
                 await cargarTablaColaboradores();
             } catch (err) {
                 mostrarToast(err.message, 'error');
@@ -768,10 +770,14 @@ export function abrirModalEquipo(equipo = null) {
     if (!modal || !title || !body) return;
 
     const { tiposEquipo, sedes, condicionesDevolucion } = obtenerCatalogosApp();
-    const empresas = obtenerEmpresasConfiguradas(true);
+    const todasEmpresas = obtenerEmpresasConfiguradas(false);
+    const empEqId = equipo?.empresa_id ? Number(equipo.empresa_id) : null;
+    const empresas = todasEmpresas.filter((e) => Number(e.activa) !== 0 || Number(e.id) === empEqId);
+    const sedeEqId = equipo?.sede_id ? Number(equipo.sede_id) : null;
+    const sedesDisponibles = sedes.filter((s) => Number(s.activa) !== 0 || Number(s.id) === sedeEqId);
+    const tipoEqActual = equipo?.tipo || tiposEquipo[0] || 'Laptop';
+    const opcionesTipo = tiposEquipo.includes(tipoEqActual) ? tiposEquipo : [tipoEqActual, ...tiposEquipo];
     const estaAsignado = equipo?.estado === 'asignado';
-    const tieneHistorial = Number(equipo?.total_manos || 0) > 0;
-    const serialBloqueado = tieneHistorial && Boolean(String(equipo?.serial || '').trim());
     const condActual = equipo?.condicion_actual || 'Buen estado';
     const opcionesCond = condicionesDevolucion.includes(condActual)
         ? condicionesDevolucion
@@ -782,7 +788,7 @@ export function abrirModalEquipo(equipo = null) {
 
     const avisoAsignado = estaAsignado
         ? `<div class="inline-notice-warn" style="margin-bottom:4px;">
-            <span><i class="fa-solid fa-lock"></i> En custodia de <strong>${escaparHtml(equipo.asignado_a_nombre || 'colaborador activo')}</strong>. Para liberarlo o cambiar su estado, emite un Acta de Egreso.</span>
+            <span><i class="fa-solid fa-lock"></i> En custodia de <strong>${escaparHtml(equipo.asignado_a_nombre || 'colaborador activo')}</strong>. Para liberarlo o cambiar su estado, emite un Acta de Egreso o Cambio.</span>
            </div>`
         : '';
 
@@ -802,7 +808,7 @@ export function abrirModalEquipo(equipo = null) {
                 <div class="form-group">
                     <label for="eq-m-tipo">Tipo de equipo</label>
                     <select id="eq-m-tipo" name="tipo">
-                        ${tiposEquipo.map((t) => `<option value="${escaparHtml(t)}" ${equipo?.tipo === t ? 'selected' : ''}>${escaparHtml(t)}</option>`).join('')}
+                        ${opcionesTipo.map((t) => `<option value="${escaparHtml(t)}" ${tipoEqActual === t ? 'selected' : ''}>${escaparHtml(t)}</option>`).join('')}
                     </select>
                 </div>
                 <div class="form-group">
@@ -829,8 +835,8 @@ export function abrirModalEquipo(equipo = null) {
                     <input type="text" id="eq-m-modelo" name="modelo" maxlength="120" value="${escaparHtml(equipo?.modelo || '')}" placeholder="Ej: ThinkPad T14">
                 </div>
                 <div class="form-group">
-                    <label for="eq-m-serial">Serial ${serialBloqueado ? '<span class="label-optional">(bloqueado por traza)</span>' : '<span class="required-mark">*</span>'}</label>
-                    <input type="text" id="eq-m-serial" name="serial" maxlength="120" value="${escaparHtml(equipo?.serial || '')}" placeholder="Ej: PF42K9X1" ${serialBloqueado ? 'readonly class="is-locked-field"' : ''}>
+                    <label for="eq-m-serial">Serial <span class="required-mark">*</span></label>
+                    <input type="text" id="eq-m-serial" name="serial" maxlength="120" value="${escaparHtml(equipo?.serial || '')}" placeholder="Ej: PF42K9X1">
                 </div>
             </div>
             <div class="grid-2">
@@ -838,14 +844,14 @@ export function abrirModalEquipo(equipo = null) {
                     <label for="eq-m-emp">Empresa propietaria</label>
                     <select id="eq-m-emp" name="empresa_id">
                         <option value="">Sin especificar</option>
-                        ${empresas.map((e) => `<option value="${e.id}" ${Number(equipo?.empresa_id) === Number(e.id) ? 'selected' : ''}>${escaparHtml(e.nombre)}</option>`).join('')}
+                        ${empresas.map((e) => `<option value="${e.id}" ${Number(equipo?.empresa_id) === Number(e.id) ? 'selected' : ''}>${escaparHtml(e.nombre)}${Number(e.activa) === 0 ? ' (Inactiva)' : ''}</option>`).join('')}
                     </select>
                 </div>
                 <div class="form-group">
                     <label for="eq-m-sede">Sede</label>
                     <select id="eq-m-sede" name="sede_id">
                         <option value="">Sin especificar</option>
-                        ${sedes.map((s) => `<option value="${s.id}" ${Number(equipo?.sede_id) === Number(s.id) ? 'selected' : ''}>${escaparHtml(s.nombre)}</option>`).join('')}
+                        ${sedesDisponibles.map((s) => `<option value="${s.id}" ${Number(equipo?.sede_id) === Number(s.id) ? 'selected' : ''}>${escaparHtml(s.nombre)}${Number(s.activa) === 0 ? ' (Inactiva)' : ''}</option>`).join('')}
                     </select>
                 </div>
             </div>
@@ -989,10 +995,12 @@ export async function abrirModalColaborador(col = null) {
 
     const esNuevo = !col;
     const { sedes } = obtenerCatalogosApp();
-    const empresas = obtenerEmpresasConfiguradas(true);
+    const empresaInicialId = col?.empresa_id ? Number(col.empresa_id) : null;
+    const empresas = obtenerEmpresasConfiguradas(false).filter((e) => Number(e.activa) !== 0 || Number(e.id) === empresaInicialId);
     let tipoActual = col?.tipo === 'Area' ? 'Area' : 'Persona';
     const equiposActivos = !esNuevo && Array.isArray(col.equipos_asignados) ? col.equipos_asignados.length : 0;
     const tieneHistorial = !esNuevo && (Number(col.total_actas || 0) > 0 || Number(col.total_equipos_historicos || 0) > 0);
+    const cedulaBloqueada = tieneHistorial && Boolean(String(col?.cedula || '').trim());
     const estadoBloqueado = equiposActivos > 0;
     const { prefijo, numero } = dividirCedulaVE(col?.cedula || '');
 
@@ -1006,7 +1014,6 @@ export async function abrirModalColaborador(col = null) {
         nombre: String(col?.supervisor || '').trim()
     };
 
-    const empresaInicialId = col?.empresa_id ? Number(col.empresa_id) : null;
     const sedeInicialId = col?.sede_id ? Number(col.sede_id) : null;
     const sedesIniciales = empresaInicialId
         ? obtenerSedesParaEmpresa(empresaInicialId)
@@ -1066,13 +1073,13 @@ export async function abrirModalColaborador(col = null) {
             <div id="col-m-wrap-persona-extra" ${esPersonaInicial ? '' : 'hidden'} style="display:flex;flex-direction:column;gap:14px;">
                 <div class="grid-2">
                     <div class="form-group">
-                        <label for="col-m-ced-num">Cédula ${tieneHistorial ? '<span class="label-optional">(bloqueada)</span>' : '<span class="label-optional">(opcional)</span>'}</label>
+                        <label for="col-m-ced-num">Cédula ${cedulaBloqueada ? '<span class="label-optional">(bloqueada)</span>' : '<span class="label-optional">(opcional)</span>'}</label>
                         <div class="cedula-input-group">
-                            <select id="col-m-ced-pref" class="cedula-prefix-select" ${tieneHistorial ? 'disabled class="cedula-prefix-select is-locked-field"' : ''}>
+                            <select id="col-m-ced-pref" class="cedula-prefix-select${cedulaBloqueada ? ' is-locked-field' : ''}" ${cedulaBloqueada ? 'disabled' : ''}>
                                 <option value="V" ${prefijo !== 'E' ? 'selected' : ''}>V-</option>
                                 <option value="E" ${prefijo === 'E' ? 'selected' : ''}>E-</option>
                             </select>
-                            <input type="text" id="col-m-ced-num" inputmode="numeric" maxlength="10" value="${escaparHtml(numero)}" placeholder="12345678" ${tieneHistorial ? 'readonly class="is-locked-field"' : ''}>
+                            <input type="text" id="col-m-ced-num" inputmode="numeric" maxlength="10" value="${escaparHtml(numero)}" placeholder="12345678" ${cedulaBloqueada ? 'readonly class="is-locked-field"' : ''}>
                         </div>
                     </div>
                     <div class="form-group">
@@ -1107,7 +1114,7 @@ export async function abrirModalColaborador(col = null) {
                     <label for="col-m-emp">Empresa</label>
                     <select id="col-m-emp" name="empresa_id">
                         <option value="">Sin especificar</option>
-                        ${empresas.map((e) => `<option value="${e.id}" ${empresaInicialId === Number(e.id) ? 'selected' : ''}>${escaparHtml(e.nombre)}</option>`).join('')}
+                        ${empresas.map((e) => `<option value="${e.id}" ${empresaInicialId === Number(e.id) ? 'selected' : ''}>${escaparHtml(e.nombre)}${Number(e.activa) === 0 ? ' (Inactiva)' : ''}</option>`).join('')}
                     </select>
                 </div>
                 <div class="form-group">
@@ -1252,12 +1259,12 @@ export async function abrirModalColaborador(col = null) {
 
             const p = body.querySelector('#col-m-ced-pref')?.value || 'V';
             const n = String(body.querySelector('#col-m-ced-num')?.value || '').trim();
-            if (!tieneHistorial && n !== '' && !/^\d{6,10}$/.test(n)) {
+            if (!cedulaBloqueada && n !== '' && !/^\d{6,10}$/.test(n)) {
                 mostrarToast('La cédula debe tener entre 6 y 10 dígitos numéricos (o déjala vacía).', 'error');
                 body.querySelector('#col-m-ced-num')?.focus();
                 return;
             }
-            payload.cedula = tieneHistorial ? col.cedula : combinarCedulaVE(p, n);
+            payload.cedula = cedulaBloqueada ? col.cedula : combinarCedulaVE(p, n);
         } else {
             payload.apellido = '';
             payload.cedula = '';
@@ -1488,8 +1495,13 @@ async function abrirModalReemplazoEquipo(col) {
         const respId = respSel?.value ? Number(respSel.value) : null;
         const respObj = responsables.find((r) => Number(r.id) === respId);
 
+        const stockSelId = Number(body.querySelector('#sw-stock-select')?.value || 0);
+        if (fuenteNuevo === 'stock' && stockSelId <= 0) {
+            mostrarToast('Selecciona un equipo disponible del inventario (o cambia a "Registrar nuevo").', 'error');
+            return;
+        }
         const equipoNuevo = fuenteNuevo === 'stock'
-            ? { equipoDbId: Number(body.querySelector('#sw-stock-select').value) }
+            ? { equipoDbId: stockSelId }
             : {
                 tipo: body.querySelector('#sw-n-tipo').value,
                 marca: body.querySelector('#sw-n-marca').value.trim(),
