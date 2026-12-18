@@ -46,7 +46,7 @@ import { confirmarAccionPokaYoke } from './modulos/ui_confirm.js';
 import { renderizarEditorEquipos } from './modulos/ui_equipos.js';
 import { renderizarVistaConfiguracion, inicializarEventosConfiguracion } from './modulos/ui_config.js?v=20261218f';
 import { cargarHistorialActas, inicializarEventosHistorial } from './modulos/ui_historial.js?v=20261218e';
-import { cargarVistaInventario, inicializarEventosInventario } from './modulos/ui_inventario.js?v=20261218h';
+import { cargarVistaInventario, inicializarEventosInventario } from './modulos/ui_inventario.js?v=20261218i';
 import {
     crearComboboxSupervisor,
     invalidarCacheSupervisores,

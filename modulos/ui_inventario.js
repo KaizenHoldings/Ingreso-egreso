@@ -268,7 +268,7 @@ function renderizarPaginaEquipos() {
                 detalles,
                 textoConfirmar: requiereMotivo ? 'Eliminar con motivo' : 'Eliminar equipo',
                 tono: 'danger',
-                requerirMotivo,
+                requerirMotivo: requiereMotivo,
                 minMotivo: 10
             });
             if (!conf.confirmado) return;
