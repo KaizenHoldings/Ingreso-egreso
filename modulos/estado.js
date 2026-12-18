@@ -3,8 +3,9 @@ import {
     TIPOS_EQUIPO_BASE,
     CONDICIONES_DEVOLUCION,
     MOTIVOS_EGRESO,
+    MOTIVOS_CAMBIO,
     EQUIPO_POR_DEFECTO
-} from './constantes.js';
+} from './constantes.js?v=20261218c';
 import { obtenerFechaLocalIso } from './formato.js';
 
 const catalogosApp = {
@@ -13,6 +14,7 @@ const catalogosApp = {
     responsablesTi: [],
     tiposEquipo: [...TIPOS_EQUIPO_BASE],
     motivosEgreso: [...MOTIVOS_EGRESO],
+    motivosCambio: [...MOTIVOS_CAMBIO],
     condicionesDevolucion: [...CONDICIONES_DEVOLUCION],
     configGlobal: {
         android_qr_path: null,
@@ -62,11 +64,21 @@ export function obtenerCatalogosApp() {
     return catalogosApp;
 }
 
-export function obtenerEmpresasConfiguradas(soloActivas = true, { incluirSoloInventario = false } = {}) {
+export function obtenerEmpresasConfiguradas(soloActivas = true) {
     return catalogosApp.empresas.filter((e) => {
         if (soloActivas && Number(e.activa) === 0) return false;
-        if (!incluirSoloInventario && Number(e.solo_inventario) === 1) return false;
         return true;
+    });
+}
+
+export function obtenerParaguasParaEmpresa(empresaDbId) {
+    const targetId = Number(empresaDbId || 0);
+    return catalogosApp.empresas.filter((e) => {
+        if (Number(e.activa) === 0 || Number(e.solo_inventario) !== 1) return false;
+        if (!targetId) return true;
+        if (Number(e.id) === targetId) return true;
+        const destinos = Array.isArray(e.paraguas_empresas_ids) ? e.paraguas_empresas_ids.map(Number) : [];
+        return destinos.length === 0 || destinos.includes(targetId);
     });
 }
 
@@ -126,7 +138,7 @@ export function crearEstadoInicial() {
     const globalAuth = obtenerAuthGlobal();
 
     return {
-        tipoActa: 'ingreso', // 'ingreso' | 'egreso'
+        tipoActa: 'ingreso', // 'ingreso' | 'egreso' | 'cambio'
         actaGuardadaId: null,
         codigoActa: '',
         fecha: obtenerFechaLocalIso(),
@@ -163,6 +175,8 @@ export function crearEstadoInicial() {
         accesosRevocados: true,
         motivoEgreso: catalogosApp.motivosEgreso[0] || 'Retiro voluntario',
         motivoEgresoOtro: '',
+        motivoCambio: catalogosApp.motivosCambio[0] || 'Asignación adicional',
+        motivoCambioOtro: '',
         incluirEquipos: true,
         equipos: [
             {
@@ -172,6 +186,8 @@ export function crearEstadoInicial() {
                 ...EQUIPO_POR_DEFECTO
             }
         ],
+        equiposCambioDevolver: [],
+        equiposCambioEntregar: [],
         observaciones: ''
     };
 }
@@ -187,6 +203,15 @@ export function reiniciarEstado(conservarTipoActa = true) {
     estadoActual = crearEstadoInicial();
     if (conservarTipoActa) {
         estadoActual.tipoActa = tipoAnterior;
+        if (tipoAnterior === 'egreso' || tipoAnterior === 'cambio') {
+            estadoActual.equipos = [];
+        }
+        if (tipoAnterior === 'cambio') {
+            estadoActual.incluirBienvenida = false;
+            estadoActual.incluirCuenta = false;
+            estadoActual.accesosRevocados = false;
+            estadoActual.incluirEquipos = true;
+        }
     }
     proximoEquipoId = 2;
     return estadoActual;
@@ -278,6 +303,7 @@ export function cargarColaboradorEnEstado(colab, { modoForzado = null } = {}) {
     estadoActual.equiposPreviosAsignados = asignados;
 
     if (estadoActual.tipoActa === 'egreso') {
+        estadoActual.devolucionParcial = false;
         if (asignados.length > 0) {
             estadoActual.incluirEquipos = true;
             estadoActual.equipos = asignados.map((eq) => ({
@@ -293,12 +319,30 @@ export function cargarColaboradorEnEstado(colab, { modoForzado = null } = {}) {
         } else {
             // Colaborador sin equipos activos en custodia: desactivar devolución de equipos automáticamente
             // para permitir emitir Acta de Egreso (baja de accesos) o usar Egreso rápido sin trabas.
-            estadoActual.devolucionParcial = false;
             estadoActual.incluirEquipos = false;
             estadoActual.incluirCuenta = true;
             estadoActual.accesosRevocados = true;
             estadoActual.equipos = [];
         }
+    } else if (estadoActual.tipoActa === 'cambio') {
+        estadoActual.devolucionParcial = false;
+        estadoActual.incluirBienvenida = false;
+        estadoActual.incluirCuenta = false;
+        estadoActual.accesosRevocados = false;
+        estadoActual.incluirEquipos = true;
+        estadoActual.equipos = [];
+        estadoActual.equiposCambioDevolver = asignados.map((eq) => ({
+            id: proximoEquipoId++,
+            equipoDbId: Number(eq.equipo_id),
+            asignacionId: Number(eq.asignacion_id),
+            tipo: eq.tipo || 'Laptop',
+            marca: eq.marca || '',
+            modelo: eq.modelo || '',
+            serie: eq.serial || '',
+            condicion: catalogosApp.condicionesDevolucion[0] || 'Buen estado',
+            seleccionado: false
+        }));
+        estadoActual.equiposCambioEntregar = [];
     } else {
         // En modo Ingreso: si el colaborador YA está activo en BD, desactivar Hoja de Bienvenida
         // por defecto (evita pedir clave temporal al asignar equipos a personal ya existente; puede activarse en 1 clic).
@@ -338,6 +382,10 @@ export function desvincularColaboradorEnEstado() {
     estadoActual.correo = '';
     if (estadoActual.tipoActa === 'egreso') {
         estadoActual.equipos = [];
+    } else if (estadoActual.tipoActa === 'cambio') {
+        estadoActual.equipos = [];
+        estadoActual.equiposCambioDevolver = [];
+        estadoActual.equiposCambioEntregar = [];
     } else {
         estadoActual.incluirBienvenida = true;
     }
@@ -376,5 +424,39 @@ export function agregarEquipoEnEstado(desdeInventario = null) {
 
 export function eliminarEquipoEnEstado(equipoId) {
     estadoActual.equipos = estadoActual.equipos.filter((item) => item.id !== equipoId);
+    marcarActaComoModificada();
+}
+
+export function agregarEquipoCambioEntregarEnEstado(desdeInventario = null) {
+    const nuevoEquipo = {
+        id: proximoEquipoId++,
+        equipoDbId: desdeInventario ? Number(desdeInventario.id) : null,
+        asignacionId: null,
+        tipo: desdeInventario?.tipo || catalogosApp.tiposEquipo[0] || 'Laptop',
+        marca: desdeInventario?.marca || '',
+        modelo: desdeInventario?.modelo || '',
+        serie: desdeInventario?.serial || '',
+        condicion: catalogosApp.condicionesDevolucion[0] || 'Buen estado'
+    };
+
+    if (
+        desdeInventario &&
+        estadoActual.equiposCambioEntregar.length === 1 &&
+        !estadoActual.equiposCambioEntregar[0].equipoDbId &&
+        !estadoActual.equiposCambioEntregar[0].marca &&
+        !estadoActual.equiposCambioEntregar[0].modelo &&
+        !estadoActual.equiposCambioEntregar[0].serie
+    ) {
+        estadoActual.equiposCambioEntregar = [nuevoEquipo];
+    } else {
+        estadoActual.equiposCambioEntregar.push(nuevoEquipo);
+    }
+
+    marcarActaComoModificada();
+    return nuevoEquipo;
+}
+
+export function eliminarEquipoCambioEntregarEnEstado(equipoId) {
+    estadoActual.equiposCambioEntregar = estadoActual.equiposCambioEntregar.filter((item) => item.id !== equipoId);
     marcarActaComoModificada();
 }

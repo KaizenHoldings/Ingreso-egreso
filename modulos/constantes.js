@@ -27,6 +27,15 @@ export const MOTIVOS_EGRESO = [
     'Otro'
 ];
 
+export const MOTIVOS_CAMBIO = [
+    'Asignación adicional',
+    'Renovación / Recambio de equipo',
+    'Falla técnica / Reparación',
+    'Devolución de equipo',
+    'Préstamo / Reubicación',
+    'Otro'
+];
+
 export const EQUIPO_POR_DEFECTO = Object.freeze({
     tipo: 'Laptop',
     marca: '',

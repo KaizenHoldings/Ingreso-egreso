@@ -168,8 +168,16 @@ export function guardarEquipo(datos) {
     return solicitarJson('api/equipos.php', opcionesJson('POST', datos));
 }
 
-export function eliminarEquipoInventario(id) {
-    return solicitarJson(`api/equipos.php?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+export function eliminarEquipoInventario(id, motivo = '') {
+    const payload = {
+        accion: 'eliminar',
+        id: Number(id)
+    };
+    const motivoLimpio = String(motivo || '').trim();
+    if (motivoLimpio !== '') {
+        payload.motivo = motivoLimpio;
+    }
+    return solicitarJson('api/equipos.php', opcionesJson('POST', payload));
 }
 
 // Actas (emisión, historial y anulación auditable)

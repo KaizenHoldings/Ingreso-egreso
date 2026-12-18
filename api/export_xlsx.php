@@ -43,7 +43,7 @@ if ($tipo === 'equipos') {
                 CONCAT_WS(' ', c.nombre, NULLIF(c.apellido, '')) AS custodio,
                 c.cedula AS custodio_cedula,
                 (SELECT COUNT(*) FROM asignaciones_equipo ax WHERE ax.equipo_id = eq.id) AS total_manos,
-                (SELECT COUNT(*) FROM asignaciones_equipo ax WHERE ax.equipo_id = eq.id AND ax.condicion_devolucion IS NOT NULL AND ax.condicion_devolucion <> '' AND LOWER(ax.condicion_devolucion) <> 'buen estado') AS total_incidencias,
+                (SELECT COUNT(*) FROM asignaciones_equipo ax WHERE ax.equipo_id = eq.id AND ax.condicion_devolucion IS NOT NULL AND ax.condicion_devolucion <> '' AND LOWER(ax.condicion_devolucion) NOT IN ('buen estado', 'anulación de acta', 'anulacion de acta')) AS total_incidencias,
                 eq.notas
          FROM equipos eq
          LEFT JOIN empresas e ON e.id = eq.empresa_id
@@ -166,7 +166,7 @@ if ($tipo === 'equipos') {
                 c.correo_corporativo, c.estado, c.fecha_ingreso, c.fecha_egreso,
                 (SELECT COUNT(*) FROM asignaciones_equipo a WHERE a.colaborador_id = c.id AND a.activa = 1) AS eq_actuales,
                 (SELECT COUNT(*) FROM asignaciones_equipo a WHERE a.colaborador_id = c.id) AS eq_historicos,
-                (SELECT COUNT(*) FROM asignaciones_equipo a WHERE a.colaborador_id = c.id AND a.condicion_devolucion IS NOT NULL AND a.condicion_devolucion <> '' AND LOWER(a.condicion_devolucion) <> 'buen estado') AS incidencias
+                (SELECT COUNT(*) FROM asignaciones_equipo a WHERE a.colaborador_id = c.id AND a.condicion_devolucion IS NOT NULL AND a.condicion_devolucion <> '' AND LOWER(a.condicion_devolucion) NOT IN ('buen estado', 'anulación de acta', 'anulacion de acta')) AS incidencias
          FROM colaboradores c
          LEFT JOIN colaboradores sup ON sup.id = c.supervisor_id
          LEFT JOIN empresas e ON e.id = c.empresa_id
@@ -244,7 +244,7 @@ if ($tipo === 'equipos') {
 
     $where = [];
     $params = [];
-    if ($tipoActa === 'ingreso' || $tipoActa === 'egreso') {
+    if (in_array($tipoActa, ['ingreso', 'egreso', 'cambio'], true)) {
         $where[] = 'a.tipo_acta = ?';
         $params[] = $tipoActa;
     }
@@ -265,7 +265,12 @@ if ($tipo === 'equipos') {
                 c.cedula, c.correo_corporativo,
                 e.nombre AS empresa_nombre, s.nombre AS sede_nombre,
                 a.responsable_ti_nombre, a.motivo_egreso,
-                JSON_LENGTH(JSON_EXTRACT(a.snapshot_json, '$.equipos')) AS cant_equipos,
+                CASE
+                    WHEN a.tipo_acta = 'cambio' THEN
+                        COALESCE(JSON_LENGTH(JSON_EXTRACT(a.snapshot_json, '$.equiposDevolver')), 0)
+                        + COALESCE(JSON_LENGTH(JSON_EXTRACT(a.snapshot_json, '$.equiposEntregar')), 0)
+                    ELSE COALESCE(JSON_LENGTH(JSON_EXTRACT(a.snapshot_json, '$.equipos')), 0)
+                END AS cant_equipos,
                 a.observaciones, a.motivo_anulacion
          FROM actas a
          LEFT JOIN colaboradores c ON c.id = a.colaborador_id
@@ -279,9 +284,14 @@ if ($tipo === 'equipos') {
 
     $filasActas = [];
     foreach ($actasRows as $r) {
+        $tipoLabel = match ($r['tipo_acta']) {
+            'egreso' => 'Egreso',
+            'cambio' => 'Cambio',
+            default => 'Ingreso',
+        };
         $filasActas[] = [
             $r['codigo_acta'],
-            $r['tipo_acta'] === 'egreso' ? 'Egreso' : 'Ingreso',
+            $tipoLabel,
             $r['estado'] === 'anulada' ? 'Anulada' : 'Emitida',
             $r['fecha_acta'],
             $r['colaborador'] ?? '',
@@ -299,7 +309,7 @@ if ($tipo === 'equipos') {
 
     $xlsx->addSheet('Historial Actas', [
         'Código', 'Tipo', 'Estado', 'Fecha', 'Colaborador', 'Cédula', 'Correo',
-        'Empresa', 'Sede', 'Responsable TI', 'Motivo Egreso', 'Equipos', 'Observaciones', 'Motivo Anulación'
+        'Empresa', 'Sede', 'Responsable TI', 'Motivo Egreso / Cambio', 'Equipos', 'Observaciones', 'Motivo Anulación'
     ], $filasActas);
 } else {
     json_error('Tipo de reporte XLSX inválido.', 400);

@@ -13,6 +13,105 @@ function normalizar_serial(string $serial): string
     return strtoupper(preg_replace('/\s+/', '', trim($serial)) ?? '');
 }
 
+function registrar_auditoria_eliminacion_equipo(PDO $pdo, array $registro): void
+{
+    $clave = 'auditoria_equipos_eliminados';
+    $stmt = $pdo->prepare('SELECT valor FROM configuracion_global WHERE clave = ? FOR UPDATE');
+    $stmt->execute([$clave]);
+    $raw = $stmt->fetchColumn();
+    $lista = is_string($raw) && $raw !== '' ? json_decode($raw, true) : [];
+    if (!is_array($lista)) {
+        $lista = [];
+    }
+    array_unshift($lista, $registro);
+    // Conservar los últimos 80 registros para mantenerse siempre holgado dentro de TEXT (64 KB)
+    $lista = array_slice($lista, 0, 80);
+    $json = json_encode($lista, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+    $pdo->prepare(
+        'INSERT INTO configuracion_global (clave, valor)
+         VALUES (?, ?)
+         ON DUPLICATE KEY UPDATE valor = VALUES(valor)'
+    )->execute([$clave, $json]);
+}
+
+function ejecutar_eliminacion_equipo(PDO $pdo, int $id, string $motivoRaw): never
+{
+    if ($id <= 0) {
+        json_error('ID de equipo inválido.', 400);
+    }
+
+    $motivo = trim(preg_replace('/\s+/', ' ', $motivoRaw) ?? '');
+
+    $pdo->beginTransaction();
+    try {
+        $stmtEq = $pdo->prepare('SELECT * FROM equipos WHERE id = ? FOR UPDATE');
+        $stmtEq->execute([$id]);
+        $equipo = $stmtEq->fetch();
+        if (!$equipo) {
+            $pdo->rollBack();
+            json_error('Equipo no encontrado.', 404);
+        }
+
+        $stmtAsigAct = $pdo->prepare(
+            "SELECT a.id, a.colaborador_id,
+                    CONCAT_WS(' ', c.nombre, NULLIF(c.apellido, '')) AS custodio_nombre,
+                    c.cedula AS custodio_cedula
+             FROM asignaciones_equipo a
+             INNER JOIN colaboradores c ON c.id = a.colaborador_id
+             WHERE a.equipo_id = ? AND a.activa = 1
+             LIMIT 1 FOR UPDATE"
+        );
+        $stmtAsigAct->execute([$id]);
+        $asigActiva = $stmtAsigAct->fetch();
+
+        $stmtHist = $pdo->prepare('SELECT COUNT(*) FROM asignaciones_equipo WHERE equipo_id = ?');
+        $stmtHist->execute([$id]);
+        $manos = (int) $stmtHist->fetchColumn();
+
+        $requiereMotivo = ($asigActiva !== false) || $manos > 0 || ($equipo['estado'] === 'asignado');
+        if ($requiereMotivo && mb_strlen($motivo, 'UTF-8') < 10) {
+            $pdo->rollBack();
+            json_error(
+                'Para eliminar un equipo asignado o con historial debes indicar un motivo claro (mínimo 10 caracteres).',
+                400
+            );
+        }
+
+        if ($motivo !== '' || $requiereMotivo) {
+            registrar_auditoria_eliminacion_equipo($pdo, [
+                'eliminado_en' => date('Y-m-d H:i:s'),
+                'equipo_id' => $id,
+                'tipo' => (string) $equipo['tipo'],
+                'marca' => (string) $equipo['marca'],
+                'modelo' => (string) $equipo['modelo'],
+                'serial' => (string) $equipo['serial'],
+                'estado_previo' => (string) $equipo['estado'],
+                'custodio_previo' => $asigActiva ? (string) $asigActiva['custodio_nombre'] : null,
+                'custodio_cedula' => $asigActiva ? (string) ($asigActiva['custodio_cedula'] ?? '') : null,
+                'manos' => $manos,
+                'motivo' => mb_substr($motivo, 0, 255, 'UTF-8'),
+            ]);
+        }
+
+        // ON DELETE CASCADE en asignaciones_equipo retira también las asignaciones ligadas a este activo
+        $pdo->prepare('DELETE FROM equipos WHERE id = ?')->execute([$id]);
+        $pdo->commit();
+
+        json_ok([
+            'deleted' => $id,
+            'estaba_asignado' => $asigActiva !== false,
+            'custodio_previo' => $asigActiva ? (string) $asigActiva['custodio_nombre'] : null,
+            'motivo' => $motivo,
+        ]);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        json_error('No se pudo eliminar el equipo del inventario.', 500, $e->getMessage());
+    }
+}
+
 if ($method === 'GET') {
     $id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
     if ($id > 0) {
@@ -69,7 +168,7 @@ if ($method === 'GET') {
         foreach ($historial as $h) {
             $custodiosUnicos[(int) $h['colaborador_id']] = true;
             $condDev = mb_strtolower(trim((string) ($h['condicion_devolucion'] ?? '')), 'UTF-8');
-            if ($condDev !== '' && $condDev !== 'buen estado') {
+            if ($condDev !== '' && $condDev !== 'buen estado' && $condDev !== 'anulación de acta' && $condDev !== 'anulacion de acta') {
                 $incidencias++;
             }
         }
@@ -118,7 +217,7 @@ if ($method === 'GET') {
                     WHERE ax.equipo_id = eq.id
                       AND ax.condicion_devolucion IS NOT NULL
                       AND ax.condicion_devolucion <> ''
-                      AND LOWER(ax.condicion_devolucion) <> 'buen estado') AS total_incidencias,
+                      AND LOWER(ax.condicion_devolucion) NOT IN ('buen estado', 'anulación de acta', 'anulacion de acta')) AS total_incidencias,
                    (SELECT ax.condicion_devolucion
                     FROM asignaciones_equipo ax
                     WHERE ax.equipo_id = eq.id
@@ -142,6 +241,13 @@ if ($method === 'GET') {
 
 if ($method === 'POST') {
     $input = get_json_body();
+    $accion = trim((string) ($input['accion'] ?? ''));
+    if ($accion === 'eliminar') {
+        $idDel = (int) ($input['id'] ?? 0);
+        $motivoDel = (string) ($input['motivo'] ?? '');
+        ejecutar_eliminacion_equipo($pdo, $idDel, $motivoDel);
+    }
+
     $id = isset($input['id']) && $input['id'] !== '' ? (int) $input['id'] : null;
     $tipo = trim(preg_replace('/\s+/', ' ', (string) ($input['tipo'] ?? 'Laptop')) ?? '');
     $marca = trim(preg_replace('/\s+/', ' ', (string) ($input['marca'] ?? '')) ?? '');
@@ -278,25 +384,9 @@ if ($method === 'POST') {
 
 if ($method === 'DELETE') {
     $id = (int) ($_GET['id'] ?? 0);
-    if ($id <= 0) {
-        json_error('ID de equipo inválido.', 400);
-    }
-
-    $stmtAct = $pdo->prepare('SELECT COUNT(*) FROM asignaciones_equipo WHERE equipo_id = ? AND activa = 1');
-    $stmtAct->execute([$id]);
-    if ((int) $stmtAct->fetchColumn() > 0) {
-        json_error('No puedes eliminar un equipo que está actualmente asignado a un colaborador. Emite primero su Acta de Egreso.', 409);
-    }
-
-    $stmtHist = $pdo->prepare('SELECT COUNT(*) FROM asignaciones_equipo WHERE equipo_id = ?');
-    $stmtHist->execute([$id]);
-    $manos = (int) $stmtHist->fetchColumn();
-    if ($manos > 0) {
-        json_error("Este equipo ya cuenta con historial de custodia ($manos mano/s). Para preservar la trazabilidad, cámbialo a estado \"Baja\" en lugar de eliminarlo.", 409);
-    }
-
-    $pdo->prepare('DELETE FROM equipos WHERE id = ?')->execute([$id]);
-    json_ok(['deleted' => $id]);
+    $bodyDel = get_json_body();
+    $motivo = (string) ($bodyDel['motivo'] ?? $_GET['motivo'] ?? '');
+    ejecutar_eliminacion_equipo($pdo, $id, $motivo);
 }
 
 json_error('Método no permitido.', 405);

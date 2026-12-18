@@ -31,6 +31,17 @@ CREATE TABLE IF NOT EXISTS empresas (
     actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 1b. Relación de empresas paraguas de stock y empresas cubiertas
+CREATE TABLE IF NOT EXISTS empresa_paraguas (
+    paraguas_empresa_id INT NOT NULL,
+    empresa_destino_id INT NOT NULL,
+    creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (paraguas_empresa_id, empresa_destino_id),
+    INDEX idx_paraguas_destino (empresa_destino_id),
+    CONSTRAINT fk_ep_paraguas FOREIGN KEY (paraguas_empresa_id) REFERENCES empresas(id) ON DELETE CASCADE,
+    CONSTRAINT fk_ep_destino FOREIGN KEY (empresa_destino_id) REFERENCES empresas(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 3. Sedes / Ubicaciones
 CREATE TABLE IF NOT EXISTS sedes (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -115,7 +126,7 @@ CREATE TABLE IF NOT EXISTS equipos (
 CREATE TABLE IF NOT EXISTS actas (
     id INT AUTO_INCREMENT PRIMARY KEY,
     codigo_acta VARCHAR(40) NOT NULL UNIQUE,
-    tipo_acta ENUM('ingreso', 'egreso') NOT NULL,
+    tipo_acta ENUM('ingreso', 'egreso', 'cambio') NOT NULL,
     fecha_acta DATE NOT NULL,
     colaborador_id INT NULL,
     empresa_id INT NULL,

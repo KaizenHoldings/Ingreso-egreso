@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=20261217d">
+    <link rel="stylesheet" href="style.css?v=20261218e">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 
@@ -75,7 +75,7 @@
                         </span>
                         <span class="mode-text">
                             <span class="mode-title">Acta de Ingreso</span>
-                            <span class="mode-sub">Bienvenida y entrega de equipos</span>
+                            <span class="mode-sub">Nuevo colaborador y entrega</span>
                         </span>
                     </button>
                     <button type="button" class="mode-btn" data-tipo="egreso" role="tab" aria-selected="false">
@@ -84,17 +84,19 @@
                         </span>
                         <span class="mode-text">
                             <span class="mode-title">Acta de Egreso</span>
-                            <span class="mode-sub">Baja de accesos y devolución</span>
+                            <span class="mode-sub">Salida definitiva y devolución</span>
+                        </span>
+                    </button>
+                    <button type="button" class="mode-btn" data-tipo="cambio" role="tab" aria-selected="false">
+                        <span class="mode-icon" aria-hidden="true">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                        </span>
+                        <span class="mode-text">
+                            <span class="mode-title">Acta de Cambio</span>
+                            <span class="mode-sub">Devolver y/o asignar equipos</span>
                         </span>
                     </button>
                 </nav>
-
-                <div class="quick-steps" aria-label="Secciones del formulario">
-                    <a href="#card-corporativo" class="quick-step-link"><span>01</span> Empresa</a>
-                    <a href="#card-colaborador" class="quick-step-link"><span>02</span> Colaborador</a>
-                    <a href="#card-cuenta" class="quick-step-link"><span>03</span> Accesos</a>
-                    <a href="#card-equipos" class="quick-step-link"><span>04</span> Equipos</a>
-                </div>
             </section>
 
             <!-- Buscador inteligente de colaborador (Ingreso: buscar existente o crear nuevo · Egreso: buscar activo) -->
@@ -108,15 +110,6 @@
                             <h3 id="colab-search-titulo">Buscar colaborador en base de datos (o crear nuevo)</h3>
                             <p id="colab-search-subtitulo">Si ya existe en BD (con o sin equipos), selecciónalo para traer sus datos; si no existe, completa el formulario abajo para crearlo</p>
                         </div>
-                    </div>
-
-                    <div id="selector-tipo-egreso" class="egreso-kind-switch" role="group" aria-label="Tipo de salida o devolución" hidden>
-                        <button type="button" class="egreso-kind-btn active" data-parcial="0">
-                            <i class="fa-solid fa-user-xmark" aria-hidden="true"></i> Egreso definitivo
-                        </button>
-                        <button type="button" class="egreso-kind-btn" data-parcial="1" id="btn-egreso-parcial">
-                            <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Devolución / Cambio (sigue activo)
-                        </button>
                     </div>
                 </div>
 
@@ -306,12 +299,22 @@
                                     <label for="motivo-egreso">Motivo de egreso</label>
                                     <select id="motivo-egreso"></select>
                                 </div>
+                                <div class="form-group" id="wrap-motivo-cambio-inline" style="display: none;">
+                                    <label for="motivo-cambio">Motivo del cambio</label>
+                                    <select id="motivo-cambio"></select>
+                                </div>
                             </div>
 
                             <div class="form-group slide-reveal" id="wrap-motivo-otro" style="display: none;">
                                 <label for="motivo-egreso-otro">Especificar motivo de egreso <span class="required-mark" aria-hidden="true">*</span></label>
                                 <input type="text" id="motivo-egreso-otro" maxlength="160" placeholder="Detalle brevemente el motivo de egreso" aria-describedby="error-motivo-egreso-otro">
                                 <span id="error-motivo-egreso-otro" class="field-error" role="alert" hidden></span>
+                            </div>
+
+                            <div class="form-group slide-reveal" id="wrap-motivo-cambio-otro" style="display: none;">
+                                <label for="motivo-cambio-otro">Especificar motivo del cambio <span class="required-mark" aria-hidden="true">*</span></label>
+                                <input type="text" id="motivo-cambio-otro" maxlength="160" placeholder="Detalle brevemente el motivo del cambio o movimiento" aria-describedby="error-motivo-cambio-otro">
+                                <span id="error-motivo-cambio-otro" class="field-error" role="alert" hidden></span>
                             </div>
                         </article>
 
@@ -378,7 +381,7 @@
                         <article id="card-equipos" class="card card-animate" style="--card-delay: 150ms;">
                             <div class="card-head">
                                 <div class="card-title-group">
-                                    <span class="step-badge" aria-hidden="true">04</span>
+                                    <span class="step-badge" id="step-badge-equipos" aria-hidden="true">04</span>
                                     <div>
                                         <div class="title-with-pill">
                                             <h3 id="titulo-seccion-equipos">Equipos a Entregar (Hardware)</h3>
@@ -388,7 +391,7 @@
                                     </div>
                                 </div>
 
-                                <label class="toggle-switch">
+                                <label class="toggle-switch" id="wrap-toggle-incluir-equipos">
                                     <input type="checkbox" id="incluir-equipos" checked>
                                     <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
                                     <span class="toggle-text" id="label-incluir-equipos">Incluir Acta de Entrega</span>
@@ -416,6 +419,47 @@
                                 </div>
                             </div>
 
+                            <!-- Bloque dual exclusivo de Acta de Cambio (Devolver y/o Entregar en un solo movimiento) -->
+                            <div id="seccion-cambio-equipos" class="cambio-equipos-blocks" hidden>
+                                <div class="cambio-subpanel cambio-subpanel-devolver">
+                                    <div class="cambio-subpanel-head">
+                                        <div class="cambio-subpanel-title">
+                                            <span class="cambio-subpanel-ico is-dev"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></span>
+                                            <div>
+                                                <h4>Equipos a devolver <span class="label-optional">(opcional)</span></h4>
+                                                <p>Marca uno o más equipos actuales del colaborador si va a devolverlos e indica su condición física</p>
+                                            </div>
+                                        </div>
+                                        <span id="badge-cambio-devolver-count" class="count-pill">0 a devolver</span>
+                                    </div>
+                                    <div id="lista-equipos-cambio-devolver" class="cambio-devolver-list"></div>
+                                </div>
+
+                                <div class="cambio-subpanel cambio-subpanel-entregar">
+                                    <div class="cambio-subpanel-head">
+                                        <div class="cambio-subpanel-title">
+                                            <span class="cambio-subpanel-ico is-ent"><i class="fa-solid fa-laptop-medical" aria-hidden="true"></i></span>
+                                            <div>
+                                                <h4>Equipos a entregar / asignar <span class="label-optional">(opcional)</span></h4>
+                                                <p>Agrega equipos disponibles del inventario o registra activos nuevos que recibirá el colaborador</p>
+                                            </div>
+                                        </div>
+                                        <span id="badge-cambio-entregar-count" class="count-pill">0 a entregar</span>
+                                    </div>
+                                    <div id="lista-equipos-cambio-entregar" class="equipos-editor"></div>
+                                    <div class="equipos-toolbar-actions">
+                                        <button type="button" id="btn-agregar-equipo-cambio" class="btn btn-dashed btn-auto">
+                                            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                                            <span>Nuevo equipo</span>
+                                        </button>
+                                        <button type="button" id="btn-abrir-stock-cambio" class="btn btn-outline btn-auto">
+                                            <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i>
+                                            <span>Seleccionar del inventario</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="obs-divider" id="wrap-observaciones">
                                 <label for="acta-observaciones" class="obs-label" id="label-observaciones">
                                     Observaciones <span class="label-optional" id="hint-observaciones">(opcional — visible en el Acta de Entrega)</span>
@@ -433,10 +477,6 @@
                                 <span id="badge-acta-guardada" class="saved-code-badge" hidden></span>
                             </div>
                             <div class="action-bar-buttons">
-                                <button type="button" id="btn-continuar-reemplazo" class="btn btn-soft-green btn-auto" hidden>
-                                    <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
-                                    <span>Entregar reemplazo</span>
-                                </button>
                                 <button type="submit" id="btn-generar-preview" class="btn btn-outline btn-auto btn-lg-outline">
                                     <i class="fa-solid fa-eye" aria-hidden="true"></i>
                                     <span>Vista Previa</span>
@@ -506,7 +546,7 @@
                 <div class="section-toolbar">
                     <div>
                         <h2 class="view-heading">Historial de Actas Emitidas</h2>
-                        <p class="card-subtitle">Consulta, reimprime o descarga el PDF de cualquier acta de ingreso o egreso registrada</p>
+                        <p class="card-subtitle">Consulta, reimprime o descarga el PDF de cualquier acta de ingreso, egreso o cambio registrada</p>
                     </div>
                     <button type="button" id="btn-export-hist-xlsx" class="btn btn-excel btn-auto">
                         <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Exportar Excel (.xlsx)
@@ -516,13 +556,14 @@
                 <div class="filters-bar">
                     <div class="search-input-box flex-1">
                         <i class="fa-solid fa-magnifying-glass search-ico" aria-hidden="true"></i>
-                        <input type="text" id="hist-buscar" placeholder="Buscar por código (ING-2026...), colaborador, cédula o correo...">
+                        <input type="text" id="hist-buscar" placeholder="Buscar por código (ING / EGR / CAM-2026...), colaborador, cédula o correo...">
                     </div>
                     <select id="hist-filtro-empresa" class="filter-select"></select>
                     <div class="filter-pills">
                         <button type="button" class="filter-pill hist-tipo-pill active" data-tipo="todos">Todas</button>
                         <button type="button" class="filter-pill hist-tipo-pill" data-tipo="ingreso">Ingresos</button>
                         <button type="button" class="filter-pill hist-tipo-pill" data-tipo="egreso">Egresos</button>
+                        <button type="button" class="filter-pill hist-tipo-pill" data-tipo="cambio">Cambios</button>
                     </div>
                 </div>
 
@@ -710,7 +751,7 @@
 
     <div id="toast-container" class="toast-container no-print" role="status" aria-live="polite" aria-atomic="false"></div>
 
-    <script type="module" src="app.js?v=20261217d"></script>
+    <script type="module" src="app.js?v=20261218e"></script>
 </body>
 
 </html>

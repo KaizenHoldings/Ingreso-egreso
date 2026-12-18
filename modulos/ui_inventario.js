@@ -11,16 +11,17 @@ import {
     eliminarColaborador,
     registrarReemplazoEquipo,
     construirUrlExportXlsx
-} from './api.js?v=20261217c';
+} from './api.js?v=20261218b';
 import {
     obtenerCatalogosApp,
     obtenerEmpresasConfiguradas,
+    obtenerParaguasParaEmpresa,
     obtenerSedesParaEmpresa,
     obtenerResponsablesActivos,
     obtenerResponsablePorDefecto
-} from './estado.js';
-import { escaparHtml, formatearFechaActa, obtenerFechaLocalIso } from './formato.js';
-import { dividirCedulaVE, combinarCedulaVE, esCorreoValido } from './validacion.js?v=20261217a';
+} from './estado.js?v=20261218e';
+import { escaparHtml, formatearFechaActa, obtenerFechaLocalIso } from './formato.js?v=20261218c';
+import { dividirCedulaVE, combinarCedulaVE, esCorreoValido } from './validacion.js?v=20261218c';
 import { mostrarToast } from './ui_toast.js';
 import { confirmarAccionPokaYoke } from './ui_confirm.js';
 import { crearEstadoPaginacion, paginarLista, renderizarPaginacion } from './ui_paginacion.js';
@@ -54,7 +55,7 @@ const ETIQUETAS_ESTADO_EQ = {
 
 function esCondicionIncidencia(condicion) {
     const norm = String(condicion || '').trim().toLowerCase();
-    return norm !== '' && norm !== 'buen estado';
+    return norm !== '' && norm !== 'buen estado' && norm !== 'anulación de acta' && norm !== 'anulacion de acta';
 }
 
 function renderBadgeCondicion(condicion) {
@@ -63,6 +64,9 @@ function renderBadgeCondicion(condicion) {
     const norm = txt.toLowerCase();
     if (norm === 'buen estado') {
         return `<span class="status-badge badge-green"><i class="fa-solid fa-circle-check" style="margin-right:4px;"></i>${escaparHtml(txt)}</span>`;
+    }
+    if (norm === 'anulación de acta' || norm === 'anulacion de acta') {
+        return `<span class="status-badge badge-slate"><i class="fa-solid fa-ban" style="margin-right:4px;"></i>${escaparHtml(txt)}</span>`;
     }
     if (norm.includes('detalle')) {
         return `<span class="status-badge badge-amber"><i class="fa-solid fa-triangle-exclamation" style="margin-right:4px;"></i>${escaparHtml(txt)}</span>`;
@@ -159,7 +163,13 @@ function renderizarPaginaEquipos() {
         const manos = Number(eq.total_manos || 0);
         const incidencias = Number(eq.total_incidencias || 0);
         const tieneIncidenciaActual = esCondicionIncidencia(eq.condicion_actual);
-        const puedeEliminar = manos === 0 && eq.estado !== 'asignado';
+        const estaAsignado = eq.estado === 'asignado' || Boolean(eq.asignado_a_nombre);
+        const requiereMotivoEliminacion = estaAsignado || manos > 0;
+        const tituloEliminar = estaAsignado
+            ? 'Eliminar activo asignado indicando motivo (sin acta de egreso)'
+            : (manos > 0
+                ? 'Eliminar equipo con historial indicando motivo'
+                : 'Eliminar equipo sin uso previo');
 
         const pillManos = manos === 0
             ? '<span class="trace-chip chip-neutral">Nuevo / 0 manos</span>'
@@ -208,11 +218,9 @@ function renderizarPaginaEquipos() {
                         <button type="button" class="btn btn-sm btn-outline btn-eq-editar" data-id="${eq.id}" title="Editar equipo">
                             <i class="fa-solid fa-pen"></i>
                         </button>
-                        ${puedeEliminar
-                            ? `<button type="button" class="btn-remove-equipo btn-eq-del" data-id="${eq.id}" title="Eliminar equipo sin uso previo">
-                                <i class="fa-regular fa-trash-can"></i>
-                               </button>`
-                            : `<span class="locked-action-ico" title="Protegido por trazabilidad (tiene historial o está asignado). Para retirarlo, cámbialo a estado Baja desde Editar."><i class="fa-solid fa-lock"></i></span>`}
+                        <button type="button" class="btn-remove-equipo btn-eq-del" data-id="${eq.id}" title="${escaparHtml(tituloEliminar)}">
+                            <i class="fa-regular fa-trash-can"></i>
+                        </button>
                     </div>
                 </td>
             </tr>
@@ -234,24 +242,49 @@ function renderizarPaginaEquipos() {
         btn.addEventListener('click', async () => {
             const eq = cacheEquiposInv.find((item) => Number(item.id) === Number(btn.dataset.id));
             if (!eq) return;
+            const manos = Number(eq.total_manos || 0);
+            const estaAsignado = eq.estado === 'asignado' || Boolean(eq.asignado_a_nombre);
+            const requiereMotivo = estaAsignado || manos > 0;
+            const descActivo = `${eq.tipo} ${[eq.marca, eq.modelo].filter(Boolean).join(' ')}${eq.serial ? ` (${eq.serial})` : ''}`.trim();
+
+            const detalles = [`Activo: ${descActivo}`];
+            let mensaje = 'Esta acción eliminará el equipo del inventario.';
+            if (estaAsignado) {
+                const custodio = eq.asignado_a_nombre || 'un colaborador';
+                mensaje = `Este activo está actualmente asignado a ${custodio}. Puedes eliminarlo directamente sin generar Acta de Egreso indicando el motivo.`;
+                detalles.push(`Custodio actual: ${custodio}${eq.asignado_a_cedula ? ` (${eq.asignado_a_cedula})` : ''} — se desvinculará automáticamente.`);
+                detalles.push('El motivo quedará guardado en el registro de auditoría y el equipo se eliminará definitivamente del inventario.');
+            } else if (manos > 0) {
+                mensaje = `Este activo posee historial de custodia (${manos} ${manos === 1 ? 'mano' : 'manos'}). Indica el motivo para eliminarlo del inventario.`;
+                detalles.push('El motivo quedará guardado en el registro de auditoría y el equipo se eliminará definitivamente del inventario.');
+            } else {
+                mensaje = 'Este equipo nunca ha tenido custodios asignados.';
+                detalles.push('Esta acción quitará el registro definitivamente del inventario.');
+            }
+
             const conf = await confirmarAccionPokaYoke({
                 titulo: `Eliminar equipo ${eq.serial || eq.tipo}`,
-                mensaje: 'Solo se permite eliminar equipos que nunca han tenido custodios.',
-                detalles: [
-                    `Activo: ${eq.tipo} ${[eq.marca, eq.modelo].filter(Boolean).join(' ')}`,
-                    'Esta acción quitará el registro definitivamente del inventario.'
-                ],
-                textoConfirmar: 'Eliminar equipo',
-                tono: 'danger'
+                mensaje,
+                detalles,
+                textoConfirmar: requiereMotivo ? 'Eliminar con motivo' : 'Eliminar equipo',
+                tono: 'danger',
+                requerirMotivo,
+                minMotivo: 10
             });
             if (!conf.confirmado) return;
             try {
-                await eliminarEquipoInventario(Number(eq.id));
-                mostrarToast('Equipo eliminado del inventario.', 'info');
+                const res = await eliminarEquipoInventario(Number(eq.id), conf.motivo);
+                mostrarToast(
+                    res?.estaba_asignado && res?.custodio_previo
+                        ? `Activo eliminado del inventario y desvinculado de ${res.custodio_previo}.`
+                        : 'Equipo eliminado del inventario.',
+                    'success',
+                    4800
+                );
                 await onInventarioCambioCb();
                 await cargarTablaEquipos();
             } catch (err) {
-                mostrarToast(err.message, 'error');
+                mostrarToast(err.message, 'error', 5200);
             }
         });
     });
@@ -735,8 +768,7 @@ export function abrirModalEquipo(equipo = null) {
     if (!modal || !title || !body) return;
 
     const { tiposEquipo, sedes, condicionesDevolucion } = obtenerCatalogosApp();
-    // En Inventario de Equipos SÍ se incluyen empresas paraguas solo_inventario (ej. CONSULTORA TMS, C.A.)
-    const empresas = obtenerEmpresasConfiguradas(true, { incluirSoloInventario: true });
+    const empresas = obtenerEmpresasConfiguradas(true);
     const estaAsignado = equipo?.estado === 'asignado';
     const tieneHistorial = Number(equipo?.total_manos || 0) > 0;
     const serialBloqueado = tieneHistorial && Boolean(String(equipo?.serial || '').trim());
@@ -1307,12 +1339,24 @@ async function abrirModalReemplazoEquipo(col) {
         stockDisponible = [];
     }
 
+    const empColId = Number(col.empresa_id || 0);
+    const idsParaguasCol = new Set(obtenerParaguasParaEmpresa(empColId).map((p) => Number(p.id)));
+    stockDisponible.sort((a, b) => {
+        const prio = (eq) => {
+            const eid = Number(eq.empresa_id || 0);
+            if (empColId && eid === empColId) return 0;
+            if (idsParaguasCol.has(eid)) return 1;
+            return 2;
+        };
+        return prio(a) - prio(b);
+    });
+
     const tieneStock = stockDisponible.length > 0;
 
     body.innerHTML = `
         <form id="form-modal-reemplazo" class="modal-form">
             <div class="inline-notice-info" style="margin-bottom:0;">
-                <span><i class="fa-solid fa-arrows-rotate"></i> <strong>${escaparHtml(nombreFull)}</strong> seguirá en estado <strong>Activo</strong>. Se emitirá automáticamente el acta de devolución del equipo anterior y el acta de entrega del nuevo en una sola operación.</span>
+                <span><i class="fa-solid fa-arrows-rotate"></i> <strong>${escaparHtml(nombreFull)}</strong> seguirá en estado <strong>Activo</strong>. Se emitirá automáticamente un Acta de Cambio unificada (<code>CAM-...</code>) en una sola operación.</span>
             </div>
 
             <div class="swap-section-box">
@@ -1397,7 +1441,7 @@ async function abrirModalReemplazoEquipo(col) {
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline btn-auto" data-close-modal>Cancelar</button>
                 <button type="submit" class="btn btn-primary-sm btn-auto">
-                    <i class="fa-solid fa-arrows-rotate"></i> Confirmar cambio y emitir actas
+                    <i class="fa-solid fa-arrows-rotate"></i> Confirmar cambio y emitir acta
                 </button>
             </div>
         </form>
@@ -1466,7 +1510,8 @@ async function abrirModalReemplazoEquipo(col) {
                 equipoNuevo
             });
             modal.hidden = true;
-            mostrarToast(`Reemplazo completado: devolución ${res.codigo_egreso} y entrega ${res.codigo_ingreso} registradas.`, 'success', 5500);
+            const codigoGenerado = res.codigo_acta || res.codigo_cambio || '';
+            mostrarToast(`Cambio completado: Acta ${codigoGenerado} registrada en el historial.`, 'success', 5500);
             await onInventarioCambioCb();
             await cargarTablaColaboradores();
         } catch (err) {

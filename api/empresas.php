@@ -26,6 +26,51 @@ function contar_actas_empresa(PDO $pdo, int $id): int
     return (int) $stmt->fetchColumn();
 }
 
+function parsear_ids_paraguas(mixed $raw, ?int $excluirEmpresaId = null): array
+{
+    if (is_string($raw)) {
+        $trim = trim($raw);
+        if ($trim === '') {
+            return [];
+        }
+        $decoded = json_decode($trim, true);
+        if (is_array($decoded)) {
+            $raw = $decoded;
+        } else {
+            $raw = explode(',', $trim);
+        }
+    }
+    if (!is_array($raw)) {
+        return [];
+    }
+    $ids = [];
+    foreach ($raw as $v) {
+        $idInt = (int) $v;
+        if ($idInt > 0 && ($excluirEmpresaId === null || $idInt !== $excluirEmpresaId)) {
+            $ids[$idInt] = $idInt;
+        }
+    }
+    return array_values($ids);
+}
+
+function sincronizar_empresa_paraguas(PDO $pdo, int $paraguasId, int $esParaguas, array $destinoIds): void
+{
+    asegurar_tabla_empresa_paraguas($pdo);
+    $pdo->prepare('DELETE FROM empresa_paraguas WHERE paraguas_empresa_id = ?')->execute([$paraguasId]);
+    if ($esParaguas !== 1 || empty($destinoIds)) {
+        return;
+    }
+    $placeholders = implode(',', array_fill(0, count($destinoIds), '?'));
+    $stmtVal = $pdo->prepare("SELECT id FROM empresas WHERE id IN ($placeholders) AND id <> ?");
+    $stmtVal->execute([...$destinoIds, $paraguasId]);
+    $validos = $stmtVal->fetchAll(PDO::FETCH_COLUMN);
+
+    $ins = $pdo->prepare('INSERT IGNORE INTO empresa_paraguas (paraguas_empresa_id, empresa_destino_id) VALUES (?, ?)');
+    foreach ($validos as $destId) {
+        $ins->execute([$paraguasId, (int) $destId]);
+    }
+}
+
 if ($method === 'GET') {
     $rows = $pdo->query(
         'SELECT e.id, e.codigo, e.nombre, e.dominio_correo, e.logo_horizontal_path, e.logo_vertical_path,
@@ -35,9 +80,9 @@ if ($method === 'GET') {
                  + (SELECT COUNT(*) FROM equipos eq WHERE eq.empresa_id = e.id)
                  + (SELECT COUNT(*) FROM sedes s WHERE s.empresa_id = e.id)) AS total_usos
          FROM empresas e
-         ORDER BY e.activa DESC, e.solo_inventario ASC, e.nombre ASC'
+         ORDER BY e.activa DESC, e.nombre ASC'
     )->fetchAll();
-    json_ok($rows);
+    json_ok(enriquecer_empresas_paraguas($pdo, $rows));
 }
 
 if ($method === 'POST') {
@@ -70,15 +115,10 @@ if ($method === 'POST') {
     if ($accion === 'toggle_activa' && $id) {
         $nuevoEstado = !empty($input['activa']) ? 1 : 0;
         if ($nuevoEstado === 0) {
-            $stmtCur = $pdo->prepare('SELECT solo_inventario FROM empresas WHERE id = ?');
-            $stmtCur->execute([$id]);
-            $curEmp = $stmtCur->fetch();
-            if ($curEmp && (int) $curEmp['solo_inventario'] === 0) {
-                $activasOtras = $pdo->prepare('SELECT COUNT(*) FROM empresas WHERE activa = 1 AND solo_inventario = 0 AND id <> ?');
-                $activasOtras->execute([$id]);
-                if ((int) $activasOtras->fetchColumn() === 0) {
-                    json_error('Debe permanecer al menos una empresa emisora activa para poder emitir actas.', 409);
-                }
+            $activasOtras = $pdo->prepare('SELECT COUNT(*) FROM empresas WHERE activa = 1 AND id <> ?');
+            $activasOtras->execute([$id]);
+            if ((int) $activasOtras->fetchColumn() === 0) {
+                json_error('Debe permanecer al menos una empresa emisora activa para poder emitir actas.', 409);
             }
         }
         $pdo->prepare('UPDATE empresas SET activa = ? WHERE id = ?')->execute([$nuevoEstado, $id]);
@@ -100,6 +140,8 @@ if ($method === 'POST') {
     $activa = $tieneActivaEnInput ? ((int) $input['activa'] ? 1 : 0) : 1;
     $tieneSoloInvEnInput = array_key_exists('solo_inventario', $input);
     $soloInventario = !empty($input['solo_inventario']) ? 1 : 0;
+    $tieneParaguasIdsEnInput = array_key_exists('paraguas_empresas_ids', $input);
+    $paraguasIds = $tieneParaguasIdsEnInput ? parsear_ids_paraguas($input['paraguas_empresas_ids'], $id) : [];
 
     // Evitar nombres duplicados
     $stmtDup = $pdo->prepare('SELECT id FROM empresas WHERE LOWER(nombre) = LOWER(?) AND (? IS NULL OR id <> ?)');
@@ -120,17 +162,8 @@ if ($method === 'POST') {
         $activaFinal = $tieneActivaEnInput ? $activa : (int) $actual['activa'];
         $soloInvFinal = $tieneSoloInvEnInput ? $soloInventario : (int) ($actual['solo_inventario'] ?? 0);
 
-        if ($soloInvFinal === 1) {
-            // No permitir convertir a solo_inventario si tiene colaboradores activos asociados
-            $stmtColEmp = $pdo->prepare("SELECT COUNT(*) FROM colaboradores WHERE empresa_id = ? AND estado = 'activo'");
-            $stmtColEmp->execute([$id]);
-            if ((int) $stmtColEmp->fetchColumn() > 0) {
-                json_error('No puedes marcar esta empresa como "Solo inventario" porque tiene colaboradores activos asignados a ella.', 409);
-            }
-        }
-
-        if ($activaFinal === 0 || $soloInvFinal === 1) {
-            $activasOtras = $pdo->prepare('SELECT COUNT(*) FROM empresas WHERE activa = 1 AND solo_inventario = 0 AND id <> ?');
+        if ($activaFinal === 0) {
+            $activasOtras = $pdo->prepare('SELECT COUNT(*) FROM empresas WHERE activa = 1 AND id <> ?');
             $activasOtras->execute([$id]);
             if ((int) $activasOtras->fetchColumn() === 0) {
                 json_error('Debe permanecer al menos una empresa emisora activa en el sistema.', 409);
@@ -179,9 +212,14 @@ if ($method === 'POST') {
         );
         $upd->execute([$nombre, $dominio, $logoH, $logoV, $logoDefault, $wifiQr, $activaFinal, $soloInvFinal, $id]);
 
+        if ($soloInvFinal === 0 || $tieneParaguasIdsEnInput) {
+            sincronizar_empresa_paraguas($pdo, $id, $soloInvFinal, $paraguasIds);
+        }
+
         $stmtOut = $pdo->prepare('SELECT * FROM empresas WHERE id = ?');
         $stmtOut->execute([$id]);
-        json_ok($stmtOut->fetch());
+        $out = enriquecer_empresas_paraguas($pdo, [$stmtOut->fetch()]);
+        json_ok($out[0]);
     }
 
     // Crear nueva empresa
@@ -212,9 +250,14 @@ if ($method === 'POST') {
     $ins->execute([$codigo, $nombre, $dominio, $logoH, $logoV, $logoDefault, $wifiQr, $activa, $soloInventario]);
     $nuevoId = (int) $pdo->lastInsertId();
 
+    if ($soloInventario === 1 && !empty($paraguasIds)) {
+        sincronizar_empresa_paraguas($pdo, $nuevoId, 1, $paraguasIds);
+    }
+
     $stmtOut = $pdo->prepare('SELECT * FROM empresas WHERE id = ?');
     $stmtOut->execute([$nuevoId]);
-    json_ok($stmtOut->fetch(), 201);
+    $out = enriquecer_empresas_paraguas($pdo, [$stmtOut->fetch()]);
+    json_ok($out[0], 201);
 }
 
 if ($method === 'DELETE') {
@@ -229,8 +272,8 @@ if ($method === 'DELETE') {
         json_error('Empresa no encontrada.', 404);
     }
 
-    if ((int) $row['activa'] === 1 && (int) ($row['solo_inventario'] ?? 0) === 0) {
-        $activasOtras = $pdo->prepare('SELECT COUNT(*) FROM empresas WHERE activa = 1 AND solo_inventario = 0 AND id <> ?');
+    if ((int) $row['activa'] === 1) {
+        $activasOtras = $pdo->prepare('SELECT COUNT(*) FROM empresas WHERE activa = 1 AND id <> ?');
         $activasOtras->execute([$id]);
         if ((int) $activasOtras->fetchColumn() === 0) {
             json_error('No puedes eliminar la única empresa emisora activa del sistema.', 409);

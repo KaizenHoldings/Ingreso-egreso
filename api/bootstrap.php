@@ -18,8 +18,9 @@ $empresas = $pdo->query(
              + (SELECT COUNT(*) FROM equipos eq WHERE eq.empresa_id = e.id)
              + (SELECT COUNT(*) FROM sedes s WHERE s.empresa_id = e.id)) AS total_usos
      FROM empresas e
-     ORDER BY e.activa DESC, e.solo_inventario ASC, e.nombre ASC'
+     ORDER BY e.activa DESC, e.nombre ASC'
 )->fetchAll();
+$empresas = enriquecer_empresas_paraguas($pdo, $empresas);
 
 $sedes = $pdo->query(
     'SELECT s.id, s.nombre, s.direccion, s.empresa_id, e.nombre AS empresa_nombre, s.es_default, s.activa,
@@ -54,7 +55,7 @@ foreach ($catRows as $row) {
     $catalogos[$row['grupo']][] = $row;
 }
 
-$cfgRows = $pdo->query('SELECT clave, valor FROM configuracion_global')->fetchAll();
+$cfgRows = $pdo->query("SELECT clave, valor FROM configuracion_global WHERE clave <> 'auditoria_equipos_eliminados'")->fetchAll();
 $configGlobal = [
     'android_qr_path' => null,
     'ios_qr_path' => null,

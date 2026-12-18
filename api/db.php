@@ -191,3 +191,62 @@ function eliminar_archivo_upload(?string $relPath): void
         @unlink($abs);
     }
 }
+
+function asegurar_tabla_empresa_paraguas(PDO $pdo): void
+{
+    static $verificada = false;
+    if ($verificada) {
+        return;
+    }
+    $verificada = true;
+    try {
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS empresa_paraguas (
+                paraguas_empresa_id INT NOT NULL,
+                empresa_destino_id INT NOT NULL,
+                creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (paraguas_empresa_id, empresa_destino_id),
+                INDEX idx_paraguas_destino (empresa_destino_id),
+                CONSTRAINT fk_ep_paraguas FOREIGN KEY (paraguas_empresa_id) REFERENCES empresas(id) ON DELETE CASCADE,
+                CONSTRAINT fk_ep_destino FOREIGN KEY (empresa_destino_id) REFERENCES empresas(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+    } catch (Throwable $e) {
+        // Silencioso si el usuario de BD no tiene permisos DDL (la migración SQL la crea)
+    }
+}
+
+function enriquecer_empresas_paraguas(PDO $pdo, array $empresas): array
+{
+    if (empty($empresas)) {
+        return $empresas;
+    }
+    asegurar_tabla_empresa_paraguas($pdo);
+
+    $mapaIds = [];
+    $mapaNombres = [];
+    try {
+        $rows = $pdo->query(
+            'SELECT ep.paraguas_empresa_id, ep.empresa_destino_id, d.nombre AS destino_nombre
+             FROM empresa_paraguas ep
+             INNER JOIN empresas d ON d.id = ep.empresa_destino_id
+             ORDER BY d.nombre ASC'
+        )->fetchAll();
+        foreach ($rows as $r) {
+            $pid = (int) $r['paraguas_empresa_id'];
+            $mapaIds[$pid][] = (int) $r['empresa_destino_id'];
+            $mapaNombres[$pid][] = (string) $r['destino_nombre'];
+        }
+    } catch (Throwable $e) {
+        // Fallback seguro si la tabla aún no existe
+    }
+
+    foreach ($empresas as &$emp) {
+        $eid = (int) ($emp['id'] ?? 0);
+        $emp['paraguas_empresas_ids'] = $mapaIds[$eid] ?? [];
+        $emp['paraguas_empresas_nombres'] = $mapaNombres[$eid] ?? [];
+    }
+    unset($emp);
+
+    return $empresas;
+}

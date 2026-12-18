@@ -76,7 +76,9 @@ export function sanitizarSegmentoArchivo(valor = '') {
 }
 
 export function generarNombreArchivoPdf(datos) {
-    const prefijo = datos.tipoActa === 'egreso' ? 'Acta_Egreso' : 'Acta_Ingreso';
+    const prefijo = datos.tipoActa === 'egreso'
+        ? 'Acta_Egreso'
+        : (datos.tipoActa === 'cambio' ? 'Acta_Cambio' : 'Acta_Ingreso');
     const identificadorBase = sanitizarSegmentoArchivo(datos.correo || obtenerNombreColaborador(datos));
     const fecha = (datos.fecha || obtenerFechaLocalIso()).replace(/[^0-9-]/g, '');
     return `${prefijo}_${identificadorBase || 'documento'}_${fecha}.pdf`;

@@ -8,12 +8,13 @@ import {
     egresarColaboradorSinEquipos,
     listarEquipos,
     guardarActaEnBd
-} from './modulos/api.js?v=20261217c';
-import { sugerirCorreo, escaparHtml, filtrarEquiposValidos } from './modulos/formato.js';
+} from './modulos/api.js?v=20261218b';
+import { sugerirCorreo, escaparHtml, filtrarEquiposValidos } from './modulos/formato.js?v=20261218c';
 import {
     hidratarCatalogosDesdeApi,
     obtenerCatalogosApp,
     obtenerEmpresasConfiguradas,
+    obtenerParaguasParaEmpresa,
     obtenerSedesParaEmpresa,
     obtenerResponsablesActivos,
     obtenerEstado,
@@ -26,8 +27,10 @@ import {
     cargarColaboradorEnEstado,
     desvincularColaboradorEnEstado,
     agregarEquipoEnEstado,
-    eliminarEquipoEnEstado
-} from './modulos/estado.js';
+    eliminarEquipoEnEstado,
+    agregarEquipoCambioEntregarEnEstado,
+    eliminarEquipoCambioEntregarEnEstado
+} from './modulos/estado.js?v=20261218e';
 import {
     validarEstadoActa,
     validarSoloColaborador,
@@ -35,15 +38,15 @@ import {
     combinarCedulaVE,
     tieneIncidenciaDevolucion,
     MAX_EQUIPOS_POR_ACTA
-} from './modulos/validacion.js?v=20261217a';
-import { construirPaginasActaDetalladas } from './modulos/plantillas.js?v=20261217a';
-import { exportarActaPdf, imprimirActa } from './modulos/exportador.js?v=20261217a';
+} from './modulos/validacion.js?v=20261218c';
+import { construirPaginasActaDetalladas } from './modulos/plantillas.js?v=20261218e';
+import { exportarActaPdf, imprimirActa } from './modulos/exportador.js?v=20261218e';
 import { mostrarToast } from './modulos/ui_toast.js';
 import { confirmarAccionPokaYoke } from './modulos/ui_confirm.js';
 import { renderizarEditorEquipos } from './modulos/ui_equipos.js';
-import { renderizarVistaConfiguracion, inicializarEventosConfiguracion } from './modulos/ui_config.js';
-import { cargarHistorialActas, inicializarEventosHistorial } from './modulos/ui_historial.js?v=20261217a';
-import { cargarVistaInventario, inicializarEventosInventario } from './modulos/ui_inventario.js?v=20261217d';
+import { renderizarVistaConfiguracion, inicializarEventosConfiguracion } from './modulos/ui_config.js?v=20261218e';
+import { cargarHistorialActas, inicializarEventosHistorial } from './modulos/ui_historial.js?v=20261218e';
+import { cargarVistaInventario, inicializarEventosInventario } from './modulos/ui_inventario.js?v=20261218e';
 import {
     crearComboboxSupervisor,
     invalidarCacheSupervisores,
@@ -80,6 +83,9 @@ function formularioTieneCambiosSinGuardar() {
         estado.observaciones.trim()
     );
     const tieneEquipoConDetalle = estado.equipos.some((eq) =>
+        Boolean(eq.equipoDbId || eq.marca.trim() || eq.modelo.trim() || eq.serie.trim())
+    ) || (estado.equiposCambioDevolver || []).some((eq) => Boolean(eq.seleccionado))
+      || (estado.equiposCambioEntregar || []).some((eq) =>
         Boolean(eq.equipoDbId || eq.marca.trim() || eq.modelo.trim() || eq.serie.trim())
     );
     return tieneTexto || tieneEquipoConDetalle;
@@ -194,6 +200,18 @@ function cargarSelectMotivos() {
     });
 }
 
+function cargarSelectMotivosCambio() {
+    const select = $('motivo-cambio');
+    if (!select) return;
+    select.innerHTML = '';
+    (obtenerCatalogosApp().motivosCambio || []).forEach((motivo) => {
+        const opt = document.createElement('option');
+        opt.value = motivo;
+        opt.textContent = motivo;
+        select.appendChild(opt);
+    });
+}
+
 function sincronizarCedulaEnDom(cedula) {
     const { prefijo, numero } = dividirCedulaVE(cedula);
     const selPref = $('colab-cedula-prefijo');
@@ -280,6 +298,7 @@ function actualizarBloqueoIdentidad() {
 function actualizarEstadoObservaciones() {
     const estado = obtenerEstado();
     const esEgreso = estado.tipoActa === 'egreso';
+    const esCambio = estado.tipoActa === 'cambio';
     const obligatorio = tieneIncidenciaDevolucion(estado);
     const wrap = $('wrap-observaciones');
     const lbl = $('label-observaciones');
@@ -289,18 +308,20 @@ function actualizarEstadoObservaciones() {
     if (lbl) {
         if (obligatorio) {
             lbl.innerHTML = 'Observaciones de incidencia <span class="required-mark" aria-hidden="true">*</span> <span class="label-optional obs-alert-hint">(obligatorio — detalla el daño, desgaste o motivo de no devolución)</span>';
+        } else if (esCambio) {
+            lbl.innerHTML = 'Observaciones <span class="label-optional" id="hint-observaciones">(opcional — visible en el Acta de Cambio)</span>';
         } else if (esEgreso) {
-            lbl.innerHTML = estado.devolucionParcial
-                ? 'Observaciones <span class="label-optional" id="hint-observaciones">(opcional — visible en el Acta de Devolución)</span>'
-                : 'Observaciones <span class="label-optional" id="hint-observaciones">(opcional — visible en el Acta de Egreso)</span>';
+            lbl.innerHTML = 'Observaciones <span class="label-optional" id="hint-observaciones">(opcional — visible en el Acta de Egreso)</span>';
         } else {
             lbl.innerHTML = 'Observaciones <span class="label-optional" id="hint-observaciones">(opcional — visible en el Acta de Entrega)</span>';
         }
     }
     if (txt) {
-        txt.placeholder = esEgreso
-            ? 'Estado físico de recepción, cargador o accesorios devueltos, detalles de baja...'
-            : 'Notas adicionales, cargador, mouse o accesorios incluidos en la entrega...';
+        txt.placeholder = esCambio
+            ? 'Detalle del recambio, falla reportada, accesorios incluidos o entregados...'
+            : (esEgreso
+                ? 'Estado físico de recepción, cargador o accesorios devueltos, detalles de baja...'
+                : 'Notas adicionales, cargador, mouse o accesorios incluidos en la entrega...');
     }
     if (!obligatorio) {
         limpiarErrorCampo('acta-observaciones');
@@ -397,24 +418,57 @@ function actualizarIndicadorGuardado() {
             badge.hidden = true;
         }
     }
-
-    const btnReemplazo = $('btn-continuar-reemplazo');
-    if (btnReemplazo) {
-        const mostrar = Boolean(
-            estado.tipoActa === 'egreso' &&
-            estado.devolucionParcial &&
-            estado.actaGuardadaId &&
-            estado.colaboradorId
-        );
-        btnReemplazo.hidden = !mostrar;
-    }
 }
 
 function actualizarResumenFormulario() {
     const estado = obtenerEstado();
     const esEgreso = estado.tipoActa === 'egreso';
+    const esCambio = estado.tipoActa === 'cambio';
     const contadorEl = $('contador-equipos');
     const summaryEl = $('form-summary-text');
+
+    if (esCambio) {
+        const nDev = (estado.equiposCambioDevolver || []).filter((e) => e.seleccionado).length;
+        const nEnt = (estado.equiposCambioEntregar || []).length;
+        const totalMov = nDev + nEnt;
+
+        if (contadorEl) {
+            contadorEl.textContent = totalMov === 0
+                ? 'Sin movimientos'
+                : totalMov === 1
+                    ? '1 movimiento'
+                    : `${totalMov} movimientos`;
+        }
+        const badgeDev = $('badge-cambio-devolver-count');
+        if (badgeDev) badgeDev.textContent = `${nDev} a devolver`;
+        const badgeEnt = $('badge-cambio-entregar-count');
+        if (badgeEnt) badgeEnt.textContent = `${nEnt} a entregar`;
+
+        const btnAgregarCambio = $('btn-agregar-equipo-cambio');
+        if (btnAgregarCambio) btnAgregarCambio.disabled = totalMov >= MAX_EQUIPOS_POR_ACTA;
+
+        if (summaryEl) {
+            if (!estado.colaboradorId) {
+                summaryEl.textContent = 'Acta de Cambio · Selecciona un colaborador activo en el buscador';
+            } else if (totalMov === 0) {
+                summaryEl.textContent = 'Acta de Cambio · Marca equipos a devolver o agrega equipos a entregar';
+            } else {
+                const partes = [];
+                if (nDev > 0) partes.push(`Devolver ${nDev}`);
+                if (nEnt > 0) partes.push(`Entregar ${nEnt}`);
+                summaryEl.textContent = `Acta de Cambio · ${partes.join(' + ')} (colaborador sigue activo)`;
+            }
+        }
+
+        const btnGuardarActa = $('btn-guardar-acta');
+        if (btnGuardarActa && !btnGuardarActa.disabled) {
+            btnGuardarActa.innerHTML = '<i class="fa-solid fa-database" aria-hidden="true"></i><span>Guardar Acta</span>';
+        }
+
+        actualizarEstadoObservaciones();
+        actualizarIndicadorGuardado();
+        return;
+    }
 
     const cantidadEquipos = estado.equipos.length;
     if (contadorEl) {
@@ -442,8 +496,8 @@ function actualizarResumenFormulario() {
         }
 
         const prefijoModo = esEgreso
-            ? (estado.devolucionParcial ? 'Devolución / Cambio (sigue activo)' : 'Acta de Egreso definitivo')
-            : (estado.colaboradorDesdeBd && estado.estadoColaboradorOriginal === 'activo' ? 'Entrega adicional' : 'Acta de Ingreso');
+            ? 'Acta de Egreso definitivo'
+            : (estado.colaboradorDesdeBd && estado.estadoColaboradorOriginal === 'egresado' ? 'Reingreso' : 'Acta de Ingreso');
         if (esSoloRegistroColab) {
             summaryEl.textContent = 'Registro de colaborador · Sin equipos ni acta PDF (solo BD)';
         } else if (seccionesActivas.length === 0) {
@@ -491,6 +545,17 @@ function actualizarBannerColaboradorCargado() {
                 btnRapido.style.display = ocultarRapido ? 'none' : 'inline-flex';
             }
             if (btnDesvTxt) btnDesvTxt.textContent = 'Cambiar';
+        } else if (estado.tipoActa === 'cambio') {
+            const nEq = (estado.equiposPreviosAsignados || []).length;
+            const correoInfo = estado.correo ? ` · ${estado.correo}` : '';
+            texto.textContent = nEq === 0
+                ? `${full}${ced}${correoInfo} · 0 equipos en custodia (listo para asignar equipos nuevos)`
+                : `${full}${ced}${correoInfo} · ${nEq} ${nEq === 1 ? 'equipo actualmente en custodia' : 'equipos actualmente en custodia'}`;
+            if (btnRapido) {
+                btnRapido.hidden = true;
+                btnRapido.style.display = 'none';
+            }
+            if (btnDesvTxt) btnDesvTxt.textContent = 'Cambiar';
         } else {
             const nEq = (estado.equiposPreviosAsignados || []).length;
             const correoInfo = estado.correo ? ` · ${estado.correo}` : '';
@@ -520,6 +585,8 @@ function actualizarBannerColaboradorCargado() {
 function actualizarVisibilidadSecciones() {
     const estado = obtenerEstado();
     const esEgreso = estado.tipoActa === 'egreso';
+    const esCambio = estado.tipoActa === 'cambio';
+    const esIngreso = estado.tipoActa === 'ingreso';
     const esPersona = estado.tipoColaborador === 'Persona';
 
     document.body.dataset.mode = estado.tipoActa;
@@ -532,56 +599,49 @@ function actualizarVisibilidadSecciones() {
         btn.setAttribute('aria-selected', String(activa));
     });
 
-    // Buscador dual de colaboradores: visible tanto en Ingreso como en Egreso
+    // Numeración dinámica del paso de Equipos (en Cambio pasa a 03 porque no hay Accesos)
+    const badgeEqNum = $('step-badge-equipos');
+    if (badgeEqNum) badgeEqNum.textContent = esCambio ? '03' : '04';
+
+    // Buscador de colaboradores adaptado a los 3 modos
     const cardSearch = $('egreso-search-card');
     if (cardSearch) {
         cardSearch.hidden = false;
-        cardSearch.classList.toggle('is-ingreso-mode', !esEgreso);
+        cardSearch.classList.toggle('is-ingreso-mode', esIngreso);
+        cardSearch.classList.toggle('is-cambio-mode', esCambio);
     }
     const searchTit = $('colab-search-titulo');
     const searchSub = $('colab-search-subtitulo');
     const searchIco = $('colab-search-icon');
-    const selTipoEgreso = $('selector-tipo-egreso');
     const btnSinEq = $('btn-ver-sin-equipos-ingreso');
     const btnVerTodos = $('btn-ver-activos-egreso');
     if (searchTit) {
-        searchTit.textContent = esEgreso
-            ? 'Buscar colaborador activo en base de datos'
-            : 'Buscar colaborador en base de datos (o crear nuevo)';
+        searchTit.textContent = esCambio
+            ? 'Buscar colaborador activo para movimiento de equipos'
+            : (esEgreso
+                ? 'Buscar colaborador activo en base de datos'
+                : 'Buscar colaborador en base de datos (o crear nuevo)');
     }
     if (searchSub) {
-        searchSub.textContent = esEgreso
-            ? 'Carga automáticamente su empresa, sede y equipos asignados (si no tiene equipos, puedes egresarlo al instante)'
-            : 'Si ya existe en BD (con o sin equipos), selecciónalo para traer sus datos; si no existe, completa el formulario abajo para crearlo';
+        searchSub.textContent = esCambio
+            ? 'Selecciona una persona activa para devolverle equipos, asignarle nuevos o combinar ambas operaciones en una sola acta'
+            : (esEgreso
+                ? 'Carga automáticamente su empresa, sede y equipos asignados para salida definitiva (si no tiene equipos, puedes egresarlo al instante)'
+                : 'Si ya existe en BD (con o sin equipos), selecciónalo para traer sus datos; si no existe, completa el formulario abajo para crearlo');
     }
     if (searchIco) {
-        searchIco.innerHTML = esEgreso
-            ? '<i class="fa-solid fa-magnifying-glass"></i>'
-            : '<i class="fa-solid fa-user-check"></i>';
-    }
-    if (selTipoEgreso) {
-        selTipoEgreso.hidden = !esEgreso;
-        selTipoEgreso.style.display = esEgreso ? 'inline-flex' : 'none';
+        searchIco.innerHTML = esCambio
+            ? '<i class="fa-solid fa-arrows-rotate"></i>'
+            : (esEgreso
+                ? '<i class="fa-solid fa-magnifying-glass"></i>'
+                : '<i class="fa-solid fa-user-check"></i>');
     }
     if (btnSinEq) {
-        btnSinEq.hidden = esEgreso;
-        btnSinEq.style.display = esEgreso ? 'none' : 'inline-flex';
+        btnSinEq.hidden = !esIngreso;
+        btnSinEq.style.display = esIngreso ? 'inline-flex' : 'none';
     }
-    if (btnVerTodos) btnVerTodos.textContent = esEgreso ? 'Ver activos' : 'Ver todos';
+    if (btnVerTodos) btnVerTodos.textContent = esIngreso ? 'Ver todos' : 'Ver activos';
 
-    const sinEquiposParaParcial = esEgreso && estado.colaboradorDesdeBd && (estado.equiposPreviosAsignados || []).length === 0;
-    const btnParcial = $('btn-egreso-parcial');
-    if (btnParcial) {
-        btnParcial.disabled = sinEquiposParaParcial;
-        btnParcial.title = sinEquiposParaParcial
-            ? 'Este colaborador no tiene equipos en custodia para devolución parcial'
-            : '';
-    }
-
-    document.querySelectorAll('.egreso-kind-btn').forEach((btn) => {
-        const esParcialBtn = btn.dataset.parcial === '1';
-        btn.classList.toggle('active', esParcialBtn === Boolean(estado.devolucionParcial));
-    });
     actualizarBannerColaboradorCargado();
     actualizarBloqueoIdentidad();
 
@@ -589,10 +649,10 @@ function actualizarVisibilidadSecciones() {
     if (wrapStock) wrapStock.style.display = esEgreso ? 'none' : 'block';
 
     const tituloActivos = $('activos-empresa-titulo');
-    if (tituloActivos) tituloActivos.textContent = esEgreso ? 'Activo' : 'Activos';
+    if (tituloActivos) tituloActivos.textContent = esIngreso ? 'Activos' : 'Activo';
 
     document.querySelectorAll('.asset-item-qr').forEach((el) => {
-        el.style.display = esEgreso ? 'none' : 'inline-flex';
+        el.style.display = esIngreso ? 'inline-flex' : 'none';
     });
 
     const labelNombre = $('label-colab-nombre');
@@ -601,12 +661,17 @@ function actualizarVisibilidadSecciones() {
     }
     $('wrap-colab-apellido').style.display = esPersona ? 'flex' : 'none';
     $('wrap-colab-cedula').style.display = esPersona ? 'flex' : 'none';
-    $('wrap-campos-persona').style.display = esPersona || esEgreso ? 'grid' : 'none';
+    $('wrap-campos-persona').style.display = (esPersona || esEgreso || esCambio) ? 'grid' : 'none';
     $('colab-cargo').closest('.form-group').style.display = esPersona ? 'flex' : 'none';
     $('colab-supervisor').closest('.form-group').style.display = esPersona ? 'flex' : 'none';
 
     $('wrap-motivo-egreso-inline').style.display = esEgreso ? 'flex' : 'none';
     $('wrap-motivo-otro').style.display = esEgreso && estado.motivoEgreso === 'Otro' ? 'flex' : 'none';
+
+    const wrapMotivoCambio = $('wrap-motivo-cambio-inline');
+    if (wrapMotivoCambio) wrapMotivoCambio.style.display = esCambio ? 'flex' : 'none';
+    const wrapMotivoCambioOtro = $('wrap-motivo-cambio-otro');
+    if (wrapMotivoCambioOtro) wrapMotivoCambioOtro.style.display = esCambio && estado.motivoCambio === 'Otro' ? 'flex' : 'none';
 
     $('titulo-seccion-cuenta').textContent = esEgreso
         ? 'Baja y Revocación de Accesos'
@@ -617,39 +682,154 @@ function actualizarVisibilidadSecciones() {
             ? 'Cierre de correo corporativo y confirmación de revocación de accesos'
             : 'Credenciales iniciales, acceso Wi-Fi y configuración de Authenticator';
     }
-    $('wrap-incluir-bienvenida').style.display = esEgreso ? 'none' : 'inline-flex';
-    $('wrap-incluir-cuenta').style.display = esEgreso && !estado.devolucionParcial ? 'inline-flex' : 'none';
+    $('wrap-incluir-bienvenida').style.display = esIngreso ? 'inline-flex' : 'none';
+    $('wrap-incluir-cuenta').style.display = esEgreso ? 'inline-flex' : 'none';
 
-    const mostrarCamposCuenta = esEgreso ? (!estado.devolucionParcial && estado.incluirCuenta) : estado.incluirBienvenida;
+    const mostrarCamposCuenta = esEgreso ? estado.incluirCuenta : (esIngreso ? estado.incluirBienvenida : false);
     $('seccion-cuenta').style.display = mostrarCamposCuenta ? 'block' : 'none';
     $('card-cuenta')?.classList.toggle('is-section-muted', !mostrarCamposCuenta);
     if ($('card-cuenta')) {
-        $('card-cuenta').style.display = (esEgreso && estado.devolucionParcial) ? 'none' : 'block';
+        $('card-cuenta').style.display = esCambio ? 'none' : 'block';
     }
-    $('wrap-clave-temporal').style.display = esEgreso ? 'none' : 'flex';
+    $('wrap-clave-temporal').style.display = esIngreso ? 'flex' : 'none';
     $('wrap-accesos-egreso').style.display = esEgreso ? 'flex' : 'none';
 
-    $('titulo-seccion-equipos').textContent = esEgreso
-        ? 'Equipos Devueltos (Hardware)'
-        : 'Equipos a Entregar (Hardware)';
+    $('titulo-seccion-equipos').textContent = esCambio
+        ? 'Movimiento de Equipos (Devolución y/o Entrega)'
+        : (esEgreso ? 'Equipos Devueltos (Hardware)' : 'Equipos a Entregar (Hardware)');
     const subEquipos = $('subtitulo-seccion-equipos');
     if (subEquipos) {
-        subEquipos.textContent = esEgreso
-            ? 'Verifica los activos devueltos, selecciona su condición física y documenta cualquier novedad'
-            : 'Asigna equipos disponibles del inventario o registra activos nuevos';
+        subEquipos.textContent = esCambio
+            ? 'Combina devoluciones de equipos asignados y/o entrega de activos nuevos en una sola acta'
+            : (esEgreso
+                ? 'Verifica los activos devueltos, selecciona su condición física y documenta cualquier novedad'
+                : 'Asigna equipos disponibles del inventario o registra activos nuevos');
     }
     $('label-incluir-equipos').textContent = esEgreso
         ? 'Incluir devolución de equipos'
         : 'Incluir Acta de Entrega';
-    $('seccion-equipos').style.display = estado.incluirEquipos ? 'block' : 'none';
-    $('card-equipos')?.classList.toggle('is-section-muted', !estado.incluirEquipos);
+    const wrapToggleEq = $('wrap-toggle-incluir-equipos');
+    if (wrapToggleEq) wrapToggleEq.style.display = esCambio ? 'none' : 'inline-flex';
+
+    $('seccion-equipos').style.display = (!esCambio && estado.incluirEquipos) ? 'block' : 'none';
+    const secCambio = $('seccion-cambio-equipos');
+    if (secCambio) secCambio.hidden = !esCambio;
+    $('card-equipos')?.classList.toggle('is-section-muted', !esCambio && !estado.incluirEquipos);
 
     actualizarResumenActivos();
     actualizarResumenFormulario();
 }
 
+function refrescarEditorCambio() {
+    const estado = obtenerEstado();
+    const cats = obtenerCatalogosApp();
+    const contDev = $('lista-equipos-cambio-devolver');
+    const contEnt = $('lista-equipos-cambio-entregar');
+
+    if (contDev) {
+        contDev.innerHTML = '';
+        if (!estado.colaboradorId) {
+            contDev.innerHTML = '<div class="equipos-vacio">Selecciona primero un colaborador activo en el buscador superior para ver los equipos que tiene asignados.</div>';
+        } else if (!estado.equiposCambioDevolver || estado.equiposCambioDevolver.length === 0) {
+            contDev.innerHTML = '<div class="equipos-vacio">Este colaborador no tiene equipos asignados actualmente. Puedes asignarle equipos nuevos en el bloque inferior.</div>';
+        } else {
+            const listaCond = cats.condicionesDevolucion?.length ? cats.condicionesDevolucion : ['Buen estado', 'Con detalles de uso', 'Dañado', 'No devuelto'];
+            estado.equiposCambioDevolver.forEach((eq) => {
+                const esInc = eq.seleccionado && String(eq.condicion || '').trim().toLowerCase() !== 'buen estado';
+                const row = document.createElement('div');
+                row.className = `cambio-devolver-row ${eq.seleccionado ? 'is-selected' : ''} ${esInc ? 'is-incident-row' : ''}`.trim();
+
+                const lblCheck = document.createElement('label');
+                lblCheck.className = 'cambio-devolver-check';
+
+                const chk = document.createElement('input');
+                chk.type = 'checkbox';
+                chk.checked = Boolean(eq.seleccionado);
+                chk.addEventListener('change', (e) => {
+                    eq.seleccionado = e.target.checked;
+                    marcarActaComoModificada();
+                    refrescarEditorCambio();
+                    actualizarVistaPreviaSiActiva();
+                });
+
+                const meta = document.createElement('div');
+                meta.className = 'cambio-devolver-meta';
+                const detalle = [eq.marca, eq.modelo].filter(Boolean).join(' ') || 'Sin detalle';
+                meta.innerHTML = `
+                    <div class="cambio-devolver-title">${escaparHtml(eq.tipo)} · ${escaparHtml(detalle)}</div>
+                    <div class="cambio-devolver-sub">Serial: <code>${escaparHtml(eq.serie || 'S/N')}</code> · ${eq.seleccionado ? '<strong>Marcado para devolución</strong>' : 'Conservará este equipo'}</div>
+                `;
+                lblCheck.append(chk, meta);
+                row.appendChild(lblCheck);
+
+                if (eq.seleccionado) {
+                    const condWrap = document.createElement('div');
+                    condWrap.className = 'cambio-devolver-cond';
+                    const condLbl = document.createElement('label');
+                    condLbl.htmlFor = `cam-dev-cond-${eq.id}`;
+                    condLbl.textContent = 'Condición:';
+                    const sel = document.createElement('select');
+                    sel.id = `cam-dev-cond-${eq.id}`;
+                    const opciones = listaCond.includes(eq.condicion) ? listaCond : [eq.condicion, ...listaCond];
+                    opciones.forEach((op) => {
+                        const opt = document.createElement('option');
+                        opt.value = op;
+                        opt.textContent = op;
+                        if (op === eq.condicion) opt.selected = true;
+                        sel.appendChild(opt);
+                    });
+                    sel.addEventListener('change', (e) => {
+                        eq.condicion = e.target.value;
+                        const inc = String(eq.condicion || '').trim().toLowerCase() !== 'buen estado';
+                        row.classList.toggle('is-incident-row', inc);
+                        marcarActaComoModificada();
+                        actualizarEstadoObservaciones();
+                        actualizarIndicadorGuardado();
+                        actualizarVistaPreviaSiActiva();
+                    });
+                    condWrap.append(condLbl, sel);
+                    row.appendChild(condWrap);
+                }
+
+                contDev.appendChild(row);
+            });
+        }
+    }
+
+    if (contEnt) {
+        if (!estado.equiposCambioEntregar || estado.equiposCambioEntregar.length === 0) {
+            contEnt.innerHTML = '<div class="equipos-vacio">Sin equipos nuevos por entregar. Si solo estás registrando una devolución, deja este bloque vacío; de lo contrario, selecciona uno del inventario o pulsa <strong>Nuevo equipo</strong>.</div>';
+        } else {
+            renderizarEditorEquipos({
+                contenedor: contEnt,
+                equipos: estado.equiposCambioEntregar,
+                esEgreso: false,
+                tiposEquipo: cats.tiposEquipo,
+                condicionesDevolucion: cats.condicionesDevolucion,
+                onCambio: () => {
+                    marcarActaComoModificada();
+                    actualizarEstadoObservaciones();
+                    actualizarIndicadorGuardado();
+                    actualizarVistaPreviaSiActiva();
+                },
+                onEliminar: (id) => {
+                    eliminarEquipoCambioEntregarEnEstado(id);
+                    refrescarEditorCambio();
+                    actualizarVistaPreviaSiActiva();
+                }
+            });
+        }
+    }
+
+    actualizarResumenFormulario();
+}
+
 function refrescarEditorEquipos() {
     const estado = obtenerEstado();
+    if (estado.tipoActa === 'cambio') {
+        refrescarEditorCambio();
+        return;
+    }
     const cats = obtenerCatalogosApp();
     renderizarEditorEquipos({
         contenedor: $('lista-equipos-editor'),
@@ -720,9 +900,9 @@ function renderizarVistaPrevia() {
     }
 
     const paginas = construirPaginasActaDetalladas(estado);
-    const etiquetaModo = estado.tipoActa === 'egreso'
-        ? (estado.devolucionParcial ? 'Acta de Devolución' : 'Acta de Egreso')
-        : 'Acta de Ingreso';
+    const etiquetaModo = estado.tipoActa === 'cambio'
+        ? 'Acta de Cambio'
+        : (estado.tipoActa === 'egreso' ? 'Acta de Egreso' : 'Acta de Ingreso');
 
     if (meta) {
         const sufijoPag = paginas.length === 1 ? '1 página' : `${paginas.length} páginas`;
@@ -765,6 +945,7 @@ function poblarFormularioDesdeEstado() {
     cargarSelectSedes(estado.empresaDbId);
     cargarSelectResponsables();
     cargarSelectMotivos();
+    cargarSelectMotivosCambio();
 
     if ($('empresa-select') && estado.empresaDbId) {
         $('empresa-select').value = String(estado.empresaDbId);
@@ -790,6 +971,8 @@ function poblarFormularioDesdeEstado() {
     $('accesos-revocados').checked = estado.accesosRevocados;
     $('motivo-egreso').value = estado.motivoEgreso;
     $('motivo-egreso-otro').value = estado.motivoEgresoOtro;
+    if ($('motivo-cambio')) $('motivo-cambio').value = estado.motivoCambio;
+    if ($('motivo-cambio-otro')) $('motivo-cambio-otro').value = estado.motivoCambioOtro;
     $('incluir-equipos').checked = estado.incluirEquipos;
     $('acta-observaciones').value = estado.observaciones;
 
@@ -821,8 +1004,10 @@ async function ejecutarBusquedaColaboradoresActa(query = '', { soloSinEquipos = 
     if (!dropdown || !anchorEl) return;
     const estado = obtenerEstado();
     const esEgreso = estado.tipoActa === 'egreso';
+    const esCambio = estado.tipoActa === 'cambio';
+    const soloActivos = esEgreso || esCambio;
 
-    dropdown.innerHTML = `<div class="ac-empty"><i class="fa-solid fa-spinner fa-spin"></i> ${esEgreso ? 'Buscando colaboradores activos...' : 'Buscando colaboradores en BD...'}</div>`;
+    dropdown.innerHTML = `<div class="ac-empty"><i class="fa-solid fa-spinner fa-spin"></i> ${soloActivos ? 'Buscando colaboradores activos...' : 'Buscando colaboradores en BD...'}</div>`;
     abrirEnPortal({
         dropdownEl: dropdown,
         anchorEl,
@@ -837,9 +1022,9 @@ async function ejecutarBusquedaColaboradoresActa(query = '', { soloSinEquipos = 
     try {
         const lista = await buscarColaboradores({
             q: query,
-            estado: esEgreso ? 'activo' : (soloSinEquipos ? 'activo' : 'todos'),
+            estado: soloActivos ? 'activo' : (soloSinEquipos ? 'activo' : 'todos'),
             includeEquipos: true,
-            sinEquipos: !esEgreso && soloSinEquipos
+            sinEquipos: !soloActivos && soloSinEquipos
         });
 
         dropdown.innerHTML = '';
@@ -857,7 +1042,7 @@ async function ejecutarBusquedaColaboradoresActa(query = '', { soloSinEquipos = 
         if (!lista.length) {
             const msg = document.createElement('div');
             msg.className = 'ac-empty';
-            msg.textContent = esEgreso
+            msg.textContent = soloActivos
                 ? 'No se encontraron colaboradores activos con ese criterio.'
                 : (soloSinEquipos
                     ? 'Todos los colaboradores activos ya tienen al menos un equipo asignado.'
@@ -892,6 +1077,8 @@ async function ejecutarBusquedaColaboradoresActa(query = '', { soloSinEquipos = 
                 btn.addEventListener('click', () => {
                     if (esEgreso) {
                         seleccionarColaboradorParaEgreso(col);
+                    } else if (esCambio) {
+                        seleccionarColaboradorParaCambio(col);
                     } else {
                         seleccionarColaboradorParaIngreso(col);
                         cerrarDropdownColaboradores();
@@ -905,7 +1092,7 @@ async function ejecutarBusquedaColaboradoresActa(query = '', { soloSinEquipos = 
         dropdown.appendChild(listWrap);
 
         // En modo Ingreso, ofrecer siempre atajo fijo inferior para crear colaborador nuevo si no existe en BD
-        if (!esEgreso) {
+        if (!soloActivos) {
             const footer = document.createElement('div');
             footer.className = 'ac-create-footer';
             const btnCrear = document.createElement('button');
@@ -986,16 +1173,44 @@ function seleccionarColaboradorParaEgreso(colab) {
     }
 }
 
-async function abrirSelectorStockInventario() {
+function seleccionarColaboradorParaCambio(colab) {
     const estado = obtenerEstado();
-    if (estado.equipos.length >= MAX_EQUIPOS_POR_ACTA) {
+    estado.tipoActa = 'cambio';
+    cargarColaboradorEnEstado(colab, { modoForzado: 'cambio' });
+    correoEditadoManualmente = Boolean(colab.correo_corporativo);
+    vistaPreviaGenerada = false;
+    limpiarTodosLosErrores();
+
+    cerrarDropdownColaboradores();
+    if ($('buscar-colab-egreso')) $('buscar-colab-egreso').value = '';
+
+    poblarFormularioDesdeEstado();
+    const nombreFull = [colab.nombre, colab.apellido].filter(Boolean).join(' ');
+    const nEq = (colab.equipos_asignados || []).length;
+    mostrarToast(
+        nEq === 0
+            ? `Cargado ${nombreFull} (0 equipos actuales). Agrega los equipos a entregar abajo.`
+            : `Cargado ${nombreFull} (${nEq} ${nEq === 1 ? 'equipo en custodia' : 'equipos en custodia'}). Marca los que devuelve y/o agrega equipos nuevos.`,
+        'success',
+        4800
+    );
+}
+
+async function abrirSelectorStockInventario(anchorOverride = null) {
+    const estado = obtenerEstado();
+    const esCambio = estado.tipoActa === 'cambio';
+    const totalActual = esCambio
+        ? ((estado.equiposCambioDevolver || []).filter((e) => e.seleccionado).length + (estado.equiposCambioEntregar || []).length)
+        : estado.equipos.length;
+
+    if (totalActual >= MAX_EQUIPOS_POR_ACTA) {
         mostrarToast(`Máximo ${MAX_EQUIPOS_POR_ACTA} equipos por acta.`, 'info');
         return;
     }
 
     const drop = $('stock-picker-dropdown');
     const list = $('stock-picker-list');
-    const btnStock = $('btn-abrir-stock');
+    const btnStock = anchorOverride || (esCambio ? $('btn-abrir-stock-cambio') : $('btn-abrir-stock'));
     if (!drop || !list || !btnStock) return;
 
     const abriendo = drop.hidden;
@@ -1029,7 +1244,9 @@ function renderListaStockPicker(filtro = '') {
     const list = $('stock-picker-list');
     if (!list) return;
     const estado = obtenerEstado();
-    const yaSeleccionados = new Set(estado.equipos.map((e) => Number(e.equipoDbId)).filter(Boolean));
+    const esCambio = estado.tipoActa === 'cambio';
+    const listaActiva = esCambio ? (estado.equiposCambioEntregar || []) : (estado.equipos || []);
+    const yaSeleccionados = new Set(listaActiva.map((e) => Number(e.equipoDbId)).filter(Boolean));
     const tokens = normalizarTextoBusqueda(filtro).split(' ').filter(Boolean);
 
     const filtrados = stockDisponibleCache.filter((eq) => {
@@ -1038,6 +1255,16 @@ function renderListaStockPicker(filtro = '') {
         const txt = normalizarTextoBusqueda(`${eq.tipo} ${eq.marca} ${eq.modelo} ${eq.serial} ${eq.empresa_nombre || ''} ${eq.sede_nombre || ''}`);
         return tokens.every((t) => txt.includes(t));
     });
+
+    const empActualId = Number(estado.empresaDbId || 0);
+    const idsParaguas = new Set(obtenerParaguasParaEmpresa(empActualId).map((p) => Number(p.id)));
+    const prioridadStock = (eq) => {
+        const eqEmp = Number(eq.empresa_id || 0);
+        if (empActualId && eqEmp === empActualId) return 0;
+        if (idsParaguas.has(eqEmp)) return 1;
+        return 2;
+    };
+    filtrados.sort((a, b) => prioridadStock(a) - prioridadStock(b));
 
     if (!filtrados.length) {
         list.innerHTML = '<div class="ac-empty">No hay equipos disponibles en stock con ese criterio. Puedes registrar uno nuevo abajo o en la pestaña Inventario.</div>';
@@ -1049,6 +1276,8 @@ function renderListaStockPicker(filtro = '') {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'autocomplete-item';
+        const eqEmpId = Number(eq.empresa_id || 0);
+        const esParaguasCubierto = eqEmpId && eqEmpId !== empActualId && idsParaguas.has(eqEmpId);
         const subPartes = [
             `Serial: ${eq.serial || 'N/A'}`,
             eq.empresa_nombre || '',
@@ -1059,10 +1288,17 @@ function renderListaStockPicker(filtro = '') {
                 <div class="ac-title">${escaparHtml(eq.tipo)} · ${escaparHtml([eq.marca, eq.modelo].filter(Boolean).join(' ') || 'Sin modelo')}</div>
                 <div class="ac-sub">${escaparHtml(subPartes.join(' · '))}</div>
             </div>
-            <span class="status-badge badge-green">Disponible</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                ${esParaguasCubierto ? '<span class="status-badge badge-blue">Paraguas</span>' : ''}
+                <span class="status-badge badge-green">Disponible</span>
+            </div>
         `;
         btn.addEventListener('click', () => {
-            agregarEquipoEnEstado(eq);
+            if (obtenerEstado().tipoActa === 'cambio') {
+                agregarEquipoCambioEntregarEnEstado(eq);
+            } else {
+                agregarEquipoEnEstado(eq);
+            }
             refrescarEditorEquipos();
             actualizarVistaPreviaSiActiva();
             cerrarStockPicker();
@@ -1213,10 +1449,13 @@ async function verificarCedulaExistenteEnIngreso(cedulaCompleta) {
         colabDetectadoPorCedula = found;
         const nombreFull = [found.nombre, found.apellido].filter(Boolean).join(' ');
         const nEq = (found.equipos_asignados || []).length;
+        const btnCargarCed = $('btn-cargar-cedula-existente');
         if (found.estado === 'activo') {
-            texto.innerHTML = `<i class="fa-solid fa-user-check"></i> Cédula ya registrada: <strong>${escaparHtml(nombreFull)}</strong> (Activo · ${nEq} ${nEq === 1 ? 'equipo actual' : 'equipos actuales'}). ¿Cargar sus datos para entrega adicional?`;
+            texto.innerHTML = `<i class="fa-solid fa-user-check"></i> Cédula ya registrada y activa: <strong>${escaparHtml(nombreFull)}</strong> (${nEq} ${nEq === 1 ? 'equipo actual' : 'equipos actuales'}). Para asignar o devolver equipos usa <strong>Acta de Cambio</strong>.`;
+            if (btnCargarCed) btnCargarCed.innerHTML = '<i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Ir a Acta de Cambio';
         } else {
             texto.innerHTML = `<i class="fa-solid fa-user-clock"></i> Ex-colaborador encontrado: <strong>${escaparHtml(nombreFull)}</strong> (Egresado). ¿Cargar sus datos para reingreso?`;
+            if (btnCargarCed) btnCargarCed.innerHTML = '<i class="fa-solid fa-user-check" aria-hidden="true"></i> Cargar para reingreso';
         }
         alerta.hidden = false;
     } catch {
@@ -1238,10 +1477,10 @@ async function verificarDevolucionParcialAntesDeGuardar() {
 
     const conf = await confirmarAccionPokaYoke({
         titulo: `Aún quedan ${pendientes.length} equipo(s) asignado(s) sin devolver`,
-        mensaje: 'Seleccionaste "Egreso definitivo", lo que marcará al colaborador como Egresado aunque todavía conserve activos a su nombre.',
+        mensaje: 'Emitir un Acta de Egreso marcará al colaborador como Egresado aunque todavía conserve activos a su nombre.',
         detalles: [
             `Sin devolver en esta acta: ${pendientes.map((p) => `${p.tipo} ${p.marca || ''} (${p.serial || 'S/N'})`).join(', ')}`,
-            'Si la persona NO se está yendo y solo devuelve un equipo, cancela y selecciona "Devolución / Cambio (sigue activo)".'
+            'Si la persona NO se está retirando de la empresa y solo va a devolver un equipo, cancela y usa la pestaña "Acta de Cambio".'
         ],
         textoConfirmar: 'Continuar con Egreso definitivo',
         textoCancelar: 'Volver y revisar',
@@ -1255,7 +1494,14 @@ async function asegurarActaGuardadaEnBd() {
     if (estado.actaGuardadaId && estado.codigoActa) {
         return { yaGuardada: true, codigo_acta: estado.codigoActa };
     }
-    const resp = await guardarActaEnBd(estado);
+    const payload = estado.tipoActa === 'cambio'
+        ? {
+            ...estado,
+            equiposDevolver: (estado.equiposCambioDevolver || []).filter((e) => e.seleccionado),
+            equiposEntregar: filtrarEquiposValidos(estado.equiposCambioEntregar || [])
+        }
+        : estado;
+    const resp = await guardarActaEnBd(payload);
     marcarActaComoGuardada(resp.id, resp.codigo_acta, resp.colaborador_id);
     actualizarIndicadorGuardado();
     await refrescarResumenSilencioso();
@@ -1534,36 +1780,39 @@ function inicializarEventos() {
     $('btn-ir-config-empresas')?.addEventListener('click', () => cambiarVista('config'));
     $('btn-config-dominio-rapido')?.addEventListener('click', () => cambiarVista('config'));
 
-    // Selector de modo Ingreso / Egreso con guardia Poka-Yoke si hay cambios sin guardar
+    // Selector de modo Ingreso / Egreso / Cambio con guardia Poka-Yoke si hay cambios sin guardar
     document.querySelectorAll('.mode-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
             const estado = obtenerEstado();
             const nuevoTipo = btn.dataset.tipo;
             if (nuevoTipo === estado.tipoActa) return;
 
+            const nombreNuevoTipo = nuevoTipo === 'egreso'
+                ? 'Egreso'
+                : (nuevoTipo === 'cambio' ? 'Cambio' : 'Ingreso');
+
             if (formularioTieneCambiosSinGuardar()) {
                 const conf = await confirmarAccionPokaYoke({
-                    titulo: `Cambiar a Acta de ${nuevoTipo === 'egreso' ? 'Egreso' : 'Ingreso'}`,
+                    titulo: `Cambiar a Acta de ${nombreNuevoTipo}`,
                     mensaje: 'Tienes datos escritos sin guardar en el formulario actual. ¿Deseas cambiar de modo y reiniciar los campos?',
                     textoConfirmar: 'Cambiar y limpiar',
                     tono: 'warning'
                 });
                 if (!conf.confirmado) return;
-                reiniciarEstado(false);
-                obtenerEstado().tipoActa = nuevoTipo;
-                correoEditadoManualmente = false;
-                vistaPreviaGenerada = false;
-                limpiarTodosLosErrores();
-                poblarFormularioDesdeEstado();
-                return;
             }
 
-            // Reiniciar limpiamente al cambiar de modo para no mezclar colaborador/equipos entre Ingreso y Egreso
+            // Reiniciar limpiamente al cambiar de modo para no mezclar colaborador/equipos entre modos
             reiniciarEstado(false);
             const nuevoEstado = obtenerEstado();
             nuevoEstado.tipoActa = nuevoTipo;
-            if (nuevoTipo === 'egreso') {
+            if (nuevoTipo === 'egreso' || nuevoTipo === 'cambio') {
                 nuevoEstado.equipos = [];
+            }
+            if (nuevoTipo === 'cambio') {
+                nuevoEstado.incluirBienvenida = false;
+                nuevoEstado.incluirCuenta = false;
+                nuevoEstado.accesosRevocados = false;
+                nuevoEstado.incluirEquipos = true;
             }
             correoEditadoManualmente = false;
             colabDetectadoPorCedula = null;
@@ -1646,45 +1895,15 @@ function inicializarEventos() {
     });
 
     $('btn-cargar-cedula-existente')?.addEventListener('click', () => {
-        if (colabDetectadoPorCedula) {
-            seleccionarColaboradorParaIngreso(colabDetectadoPorCedula);
-        }
-    });
-
-    // Selector Egreso definitivo vs Devolución / Cambio (sigue activo)
-    document.querySelectorAll('.egreso-kind-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const estado = obtenerEstado();
-            const esParcial = btn.dataset.parcial === '1';
-            if (Boolean(estado.devolucionParcial) === esParcial) return;
-            estado.devolucionParcial = esParcial;
-            if (esParcial) {
-                estado.incluirCuenta = false;
-                estado.accesosRevocados = false;
-                estado.incluirEquipos = true;
-                const motivos = obtenerCatalogosApp().motivosEgreso || [];
-                const motivoCambio = motivos.find((m) => m.toLowerCase().includes('cambio') || m.toLowerCase().includes('préstamo'));
-                if (motivoCambio) estado.motivoEgreso = motivoCambio;
-            } else {
-                estado.incluirCuenta = true;
-                estado.accesosRevocados = true;
-            }
-            marcarActaComoModificada();
-            poblarFormularioDesdeEstado();
-        });
-    });
-
-    // Atajo 1 clic tras guardar devolución parcial -> entregar equipo de reemplazo
-    $('btn-continuar-reemplazo')?.addEventListener('click', async () => {
-        const estado = obtenerEstado();
-        if (!estado.colaboradorId) return;
-        try {
-            const colabActualizado = await obtenerColaborador(estado.colaboradorId, false);
+        if (!colabDetectadoPorCedula) return;
+        const found = colabDetectadoPorCedula;
+        colabDetectadoPorCedula = null;
+        if ($('alerta-cedula-existente')) $('alerta-cedula-existente').hidden = true;
+        if (found.estado === 'activo') {
             reiniciarEstado(false);
-            seleccionarColaboradorParaIngreso(colabActualizado);
-            $('card-equipos')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        } catch (err) {
-            mostrarToast(err.message, 'error');
+            seleccionarColaboradorParaCambio(found);
+        } else {
+            seleccionarColaboradorParaIngreso(found);
         }
     });
 
@@ -1704,8 +1923,10 @@ function inicializarEventos() {
             cerrarDropdownColaboradores();
         }
         const stockWrap = $('wrap-stock-picker');
+        const btnStockCambio = $('btn-abrir-stock-cambio');
         const dropStock = $('stock-picker-dropdown');
-        if (stockWrap && dropStock && !dropStock.hidden && !contieneObjetivoPortal(e.target, stockWrap, dropStock)) {
+        const enBtnStockCambio = btnStockCambio && btnStockCambio.contains(e.target);
+        if (dropStock && !dropStock.hidden && !enBtnStockCambio && !contieneObjetivoPortal(e.target, stockWrap, dropStock)) {
             cerrarStockPicker();
         }
     });
@@ -1754,8 +1975,9 @@ function inicializarEventos() {
         }
     });
 
-    // Selector de stock disponible (Ingreso)
-    $('btn-abrir-stock')?.addEventListener('click', abrirSelectorStockInventario);
+    // Selector de stock disponible (Ingreso y Cambio)
+    $('btn-abrir-stock')?.addEventListener('click', () => abrirSelectorStockInventario($('btn-abrir-stock')));
+    $('btn-abrir-stock-cambio')?.addEventListener('click', () => abrirSelectorStockInventario($('btn-abrir-stock-cambio')));
     $('stock-picker-search')?.addEventListener('input', (e) => renderListaStockPicker(e.target.value));
 
     // Empresa, Sede y Responsable desde BD
@@ -1816,6 +2038,7 @@ function inicializarEventos() {
         ['colab-cargo', 'cargo', 'input'],
         ['colab-clave', 'claveTemporal', 'input'],
         ['motivo-egreso-otro', 'motivoEgresoOtro', 'input'],
+        ['motivo-cambio-otro', 'motivoCambioOtro', 'input'],
         ['acta-observaciones', 'observaciones', 'input']
     ];
 
@@ -1886,6 +2109,14 @@ function inicializarEventos() {
         actualizarVistaPreviaSiActiva();
     });
 
+    $('motivo-cambio')?.addEventListener('change', (e) => {
+        obtenerEstado().motivoCambio = e.target.value;
+        marcarActaComoModificada();
+        limpiarErrorCampo('motivo-cambio-otro');
+        actualizarVisibilidadSecciones();
+        actualizarVistaPreviaSiActiva();
+    });
+
     $('btn-toggle-clave')?.addEventListener('click', () => {
         const input = $('colab-clave');
         const icon = $('icon-toggle-clave');
@@ -1939,6 +2170,22 @@ function inicializarEventos() {
         }
     });
 
+    $('btn-agregar-equipo-cambio')?.addEventListener('click', () => {
+        const estado = obtenerEstado();
+        const totalMov = (estado.equiposCambioDevolver || []).filter((e) => e.seleccionado).length
+            + (estado.equiposCambioEntregar || []).length;
+        if (totalMov >= MAX_EQUIPOS_POR_ACTA) {
+            mostrarToast(`Se permite un máximo de ${MAX_EQUIPOS_POR_ACTA} equipos por acta.`, 'info');
+            return;
+        }
+        const nuevo = agregarEquipoCambioEntregarEnEstado(null);
+        refrescarEditorEquipos();
+        actualizarVistaPreviaSiActiva();
+        if (nuevo?.id) {
+            $(`eq-${nuevo.id}-marca`)?.focus();
+        }
+    });
+
     $('form-acta')?.addEventListener('submit', (e) => {
         e.preventDefault();
         manejarGenerarVistaPrevia();
@@ -1982,7 +2229,7 @@ function inicializarEventos() {
         onIniciarEntregaAdicional: (colab) => {
             cambiarVista('generar');
             reiniciarEstado(false);
-            seleccionarColaboradorParaIngreso(colab);
+            seleccionarColaboradorParaCambio(colab);
             $('card-equipos')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         },
         onInventarioCambio: refrescarResumenSilencioso

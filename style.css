@@ -78,6 +78,14 @@ body[data-mode="egreso"] {
     --accent-glow: rgba(225, 29, 72, 0.07);
 }
 
+/* Tema semántico sutil para modo Cambio */
+body[data-mode="cambio"] {
+    --mode-accent: #059669;
+    --mode-accent-soft: #ecfdf5;
+    --mode-accent-border: #a7f3d0;
+    --accent-glow: rgba(5, 150, 105, 0.08);
+}
+
 /* ==========================================================================
    RESET Y BASE
    ========================================================================== */
@@ -179,6 +187,11 @@ body[data-mode="egreso"] .brand-icon {
     box-shadow: 0 8px 18px -6px rgba(225, 29, 72, 0.45);
 }
 
+body[data-mode="cambio"] .brand-icon {
+    background: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+    box-shadow: 0 8px 18px -6px rgba(5, 150, 105, 0.45);
+}
+
 .app-brand:hover .brand-icon {
     transform: rotate(-4deg) scale(1.04);
 }
@@ -260,23 +273,21 @@ body[data-mode="egreso"] .brand-icon {
 .mode-section {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 16px 24px;
-    margin-bottom: 26px;
+    justify-content: center;
+    margin-bottom: 24px;
 }
 
 .mode-bar {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     padding: 5px;
     background: var(--surface-muted);
     border: 1px solid var(--border-subtle);
     border-radius: 16px;
     gap: 4px;
-    flex: 1 1 460px;
-    max-width: 560px;
+    width: 100%;
+    max-width: none;
 }
 
 .mode-slider {
@@ -284,7 +295,7 @@ body[data-mode="egreso"] .brand-icon {
     top: 5px;
     left: 5px;
     height: calc(100% - 10px);
-    width: calc(50% - 7px);
+    width: calc((100% - 18px) / 3);
     background: var(--surface);
     border-radius: 12px;
     box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.1), 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -295,6 +306,10 @@ body[data-mode="egreso"] .brand-icon {
 
 .mode-bar[data-active="egreso"] .mode-slider {
     transform: translateX(calc(100% + 4px));
+}
+
+.mode-bar[data-active="cambio"] .mode-slider {
+    transform: translateX(calc(200% + 8px));
 }
 
 .mode-btn {
@@ -2039,6 +2054,325 @@ textarea.is-invalid:focus {
 .egreso-search-card.is-ingreso-mode .egreso-search-icon {
     background: #dbeafe;
     color: #2563eb;
+}
+
+.egreso-search-card.is-cambio-mode {
+    background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 68%);
+    border-color: #a7f3d0;
+    box-shadow: 0 10px 28px -14px rgba(5, 150, 105, 0.18);
+}
+
+.egreso-search-card.is-cambio-mode .egreso-search-icon {
+    background: #d1fae5;
+    color: #059669;
+}
+
+/* ==========================================================================
+   BLOQUE DUAL DE ACTA DE CAMBIO (DEVOLVER Y/O ENTREGAR EQUIPOS)
+   ========================================================================== */
+.cambio-equipos-blocks {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.cambio-subpanel {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-default);
+    border-radius: 14px;
+    padding: 18px 20px;
+}
+
+.cambio-subpanel-devolver {
+    border-left: 4px solid #e11d48;
+}
+
+.cambio-subpanel-entregar {
+    border-left: 4px solid #059669;
+}
+
+.cambio-subpanel-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.cambio-subpanel-title {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    min-width: 0;
+}
+
+.cambio-subpanel-title h4 {
+    font-family: var(--font-display);
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0;
+}
+
+.cambio-subpanel-title p {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.cambio-subpanel-ico {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.88rem;
+    flex-shrink: 0;
+}
+
+.cambio-subpanel-ico.is-dev {
+    background: #ffe4e6;
+    color: #be123c;
+}
+
+.cambio-subpanel-ico.is-ent {
+    background: #d1fae5;
+    color: #047857;
+}
+
+.cambio-devolver-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.cambio-devolver-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1.5px solid var(--border-default);
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cambio-devolver-row.is-selected {
+    border-color: #fb7185;
+    background: #fff1f2;
+    box-shadow: 0 4px 12px -6px rgba(225, 29, 72, 0.22);
+}
+
+.cambio-devolver-row.is-incident-row {
+    border-color: #f59e0b;
+    background: #fffbeb;
+}
+
+.cambio-devolver-check {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1 1 280px;
+    cursor: pointer;
+    user-select: none;
+    min-width: 0;
+}
+
+.cambio-devolver-check input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: #e11d48;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.cambio-devolver-meta {
+    min-width: 0;
+}
+
+.cambio-devolver-title {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.3;
+}
+
+.cambio-devolver-sub {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.cambio-devolver-cond {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.cambio-devolver-cond label {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.cambio-devolver-cond select {
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: #ffffff;
+    font-size: 0.82rem;
+    color: var(--text-primary);
+}
+
+/* Panel y selector de Empresas Paraguas de Stock en Configuración */
+.cfg-paraguas-banner {
+    background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+    border: 1px solid #bfdbfe;
+    border-radius: 14px;
+    padding: 16px 20px;
+    margin-bottom: 18px;
+}
+
+.cfg-paraguas-title {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.cfg-paraguas-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #dbeafe;
+    color: #1d4ed8;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.cfg-paraguas-title h4 {
+    font-family: var(--font-display);
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0;
+}
+
+.cfg-paraguas-title p {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.cfg-paraguas-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.cfg-paraguas-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: #ffffff;
+    border: 1px solid #dbeafe;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+}
+
+.cfg-paraguas-arrow {
+    color: #2563eb;
+    margin: 0 8px;
+    font-size: 0.78rem;
+}
+
+.meta-chip.chip-paraguas {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-color: #bfdbfe;
+}
+
+.paraguas-destinos-box {
+    margin-top: 12px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+}
+
+.paraguas-destinos-head {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 12px;
+}
+
+.paraguas-destinos-head strong {
+    font-size: 0.85rem;
+    color: var(--text-primary);
+}
+
+.paraguas-destinos-head small {
+    font-size: 0.77rem;
+    color: var(--text-muted);
+}
+
+.paraguas-destinos-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 8px;
+}
+
+.paraguas-destino-chk {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: #ffffff;
+    border: 1px solid var(--border-default);
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.paraguas-destino-chk:hover {
+    border-color: #93c5fd;
+    background: #eff6ff;
+}
+
+.paraguas-destino-chk input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: #2563eb;
+    flex-shrink: 0;
+}
+
+@media (max-width: 680px) {
+    .mode-bar {
+        grid-template-columns: 1fr;
+    }
+    .mode-slider {
+        display: none;
+    }
+    .mode-btn.active {
+        background: var(--surface);
+        box-shadow: var(--shadow-xs);
+    }
 }
 
 .colab-loaded-actions {

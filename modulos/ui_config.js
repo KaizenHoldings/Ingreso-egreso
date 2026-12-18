@@ -14,7 +14,7 @@ import {
     agregarItemCatalogo,
     eliminarItemCatalogo
 } from './api.js';
-import { obtenerCatalogosApp } from './estado.js';
+import { obtenerCatalogosApp } from './estado.js?v=20261218e';
 import { escaparHtml } from './formato.js';
 import { mostrarToast } from './ui_toast.js';
 import { confirmarAccionPokaYoke } from './ui_confirm.js';
@@ -34,6 +34,42 @@ const VALORES_CATALOGO_PROTEGIDOS = {
 function renderEmpresas(contenedor) {
     const { empresas } = obtenerCatalogosApp();
 
+    const paraguasActivos = empresas.filter((e) => Number(e.solo_inventario) === 1);
+    const resumenParaguasHtml = `
+        <div class="cfg-paraguas-banner">
+            <div class="cfg-paraguas-head">
+                <div class="cfg-paraguas-title">
+                    <span class="cfg-paraguas-ico"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i></span>
+                    <div>
+                        <h4>Empresas Paraguas de Stock</h4>
+                        <p>Las empresas paraguas son propietarias de inventario compartido para una o más empresas y también pueden emitir actas y emplear colaboradores con normalidad.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="cfg-paraguas-list">
+                ${paraguasActivos.length
+                    ? paraguasActivos.map((p) => {
+                        const nombres = Array.isArray(p.paraguas_empresas_nombres) ? p.paraguas_empresas_nombres : [];
+                        const cobertura = nombres.length ? nombres.join(', ') : 'Todas las empresas';
+                        const inactivaTag = Number(p.activa) === 0 ? ' (Inactiva)' : '';
+                        return `
+                            <div class="cfg-paraguas-item">
+                                <div>
+                                    <strong>${escaparHtml(p.nombre)}${inactivaTag}</strong>
+                                    <span class="cfg-paraguas-arrow"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+                                    <span>${escaparHtml(cobertura)}</span>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline btn-editar-empresa" data-id="${p.id}" title="Configurar cobertura de este paraguas">
+                                    <i class="fa-solid fa-sliders"></i> Configurar
+                                </button>
+                            </div>
+                        `;
+                    }).join('')
+                    : '<span class="cell-sub">No hay empresas configuradas como paraguas de stock. Edita o crea una empresa abajo y activa la opción <strong>Empresa paraguas de stock</strong>.</span>'}
+            </div>
+        </div>
+    `;
+
     const tarjetas = empresas.map((emp) => {
         const tieneH = Boolean(emp.logo_horizontal_path);
         const tieneV = Boolean(emp.logo_vertical_path);
@@ -42,6 +78,10 @@ function renderEmpresas(contenedor) {
         const activa = Number(emp.activa) !== 0;
         const soloInv = Number(emp.solo_inventario) === 1;
         const usos = Number(emp.total_usos || 0);
+        const nombresCubiertas = Array.isArray(emp.paraguas_empresas_nombres) ? emp.paraguas_empresas_nombres : [];
+        const textoCobertura = nombresCubiertas.length
+            ? `Stock para: ${nombresCubiertas.join(', ')}`
+            : 'Stock compartido (todas las empresas)';
 
         return `
             <div class="cfg-company-card ${!activa ? 'is-inactive-card' : ''}" data-empresa-id="${emp.id}">
@@ -49,16 +89,15 @@ function renderEmpresas(contenedor) {
                     <div>
                         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                             <h4>${escaparHtml(emp.nombre)}</h4>
-                            ${soloInv ? '<span class="status-badge badge-blue"><i class="fa-solid fa-boxes-stacked" style="margin-right:4px;"></i>Paraguas de inventario</span>' : ''}
+                            ${soloInv ? '<span class="status-badge badge-blue"><i class="fa-solid fa-boxes-stacked" style="margin-right:4px;"></i>Paraguas de stock</span>' : ''}
                             ${!activa ? '<span class="status-badge badge-slate">Inactiva</span>' : ''}
                         </div>
                         <div class="cfg-company-meta">
-                            ${soloInv
-                                ? '<span class="meta-chip"><i class="fa-solid fa-warehouse"></i> Solo propiedad de stock (no emite actas ni emplea colaboradores)</span>'
-                                : `<span class="meta-chip ${emp.dominio_correo ? '' : 'chip-warn'}"><i class="fa-solid fa-at"></i> ${escaparHtml(emp.dominio_correo || 'Configurar dominio')}</span>
-                                   <span class="meta-chip ${tieneQr ? 'chip-ok' : 'chip-warn'}">
-                                       <i class="fa-solid fa-wifi"></i> ${tieneQr ? 'QR Wi-Fi listo' : 'Sin QR Wi-Fi'}
-                                   </span>`}
+                            ${soloInv ? `<span class="meta-chip chip-paraguas"><i class="fa-solid fa-warehouse"></i> ${escaparHtml(textoCobertura)}</span>` : ''}
+                            <span class="meta-chip ${emp.dominio_correo ? '' : 'chip-warn'}"><i class="fa-solid fa-at"></i> ${escaparHtml(emp.dominio_correo || 'Configurar dominio')}</span>
+                            <span class="meta-chip ${tieneQr ? 'chip-ok' : 'chip-warn'}">
+                                <i class="fa-solid fa-wifi"></i> ${tieneQr ? 'QR Wi-Fi listo' : 'Sin QR Wi-Fi'}
+                            </span>
                             ${usos > 0 ? `<span class="meta-chip"><i class="fa-solid fa-link"></i> ${usos} registros</span>` : ''}
                         </div>
                     </div>
@@ -77,7 +116,6 @@ function renderEmpresas(contenedor) {
                     </div>
                 </div>
 
-                ${soloInv ? '' : `
                 <div class="cfg-logos-grid">
                     <div class="cfg-logo-slot ${!esVertical ? 'is-default-slot' : ''}">
                         <div class="cfg-slot-head">
@@ -123,7 +161,7 @@ function renderEmpresas(contenedor) {
                             Vertical
                         </button>
                     </div>
-                </div>`}
+                </div>
             </div>
         `;
     }).join('');
@@ -132,12 +170,14 @@ function renderEmpresas(contenedor) {
         <div class="section-toolbar">
             <div>
                 <h3>Empresas, Logos y QR Wi-Fi</h3>
-                <p class="card-subtitle">Define logos, dominios de correo y cuál formato se aplica automáticamente al emitir actas. Las empresas con historial se desactivan para no romper actas anteriores.</p>
+                <p class="card-subtitle">Define logos, dominios de correo, empresas paraguas de stock y formato predeterminado al emitir actas. Las empresas con historial se desactivan para no romper actas anteriores.</p>
             </div>
             <button type="button" id="btn-nueva-empresa" class="btn btn-primary-sm btn-auto">
                 <i class="fa-solid fa-plus"></i> Nueva empresa
             </button>
         </div>
+
+        ${resumenParaguasHtml}
 
         <div class="cfg-companies-grid">
             ${tarjetas || '<div class="empty-state-box">No hay empresas registradas aún.</div>'}
@@ -219,7 +259,10 @@ function abrirModalEmpresa(empresa = null) {
 
     modal.classList.remove('modal-wide');
     title.textContent = empresa ? `Editar empresa · ${empresa.nombre}` : 'Nueva empresa emisora';
+    const { empresas } = obtenerCatalogosApp();
     const soloInvChecked = Number(empresa?.solo_inventario) === 1;
+    const destinosActuales = new Set((empresa?.paraguas_empresas_ids || []).map(Number));
+    const otrasEmpresas = empresas.filter((e) => !empresa || Number(e.id) !== Number(empresa.id));
 
     body.innerHTML = `
         <form id="form-modal-empresa" class="modal-form">
@@ -240,8 +283,25 @@ function abrirModalEmpresa(empresa = null) {
                 <label class="toggle-switch">
                     <input type="checkbox" id="cfg-emp-solo-inv" ${soloInvChecked ? 'checked' : ''}>
                     <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                    <span class="toggle-text">Paraguas solo de inventario (propietaria de stock; no aparece para elegir al emitir actas ni al registrar colaboradores)</span>
+                    <span class="toggle-text">Empresa paraguas de stock (propietaria de inventario compartido · también puede emitir actas y emplear colaboradores)</span>
                 </label>
+
+                <div id="wrap-paraguas-destinos" class="paraguas-destinos-box" ${soloInvChecked ? '' : 'hidden'}>
+                    <div class="paraguas-destinos-head">
+                        <strong>Empresas cubiertas por este paraguas de stock</strong>
+                        <small>Selecciona las empresas que utilizan equipos del stock de esta empresa. Si no marcas ninguna, cubrirá a todas las empresas.</small>
+                    </div>
+                    <div class="paraguas-destinos-grid">
+                        ${otrasEmpresas.length
+                            ? otrasEmpresas.map((oe) => `
+                                <label class="paraguas-destino-chk">
+                                    <input type="checkbox" class="chk-paraguas-destino" value="${oe.id}" ${destinosActuales.has(Number(oe.id)) ? 'checked' : ''}>
+                                    <span>${escaparHtml(oe.nombre)}${Number(oe.activa) === 0 ? ' (Inactiva)' : ''}</span>
+                                </label>
+                            `).join('')
+                            : '<span class="cell-sub">Aún no hay otras empresas registradas para vincular.</span>'}
+                    </div>
+                </div>
             </div>
 
             <div class="form-group">
@@ -282,12 +342,22 @@ function abrirModalEmpresa(empresa = null) {
     modal.hidden = false;
     document.getElementById('cfg-emp-nombre')?.focus();
 
+    body.querySelector('#cfg-emp-solo-inv')?.addEventListener('change', (e) => {
+        const box = body.querySelector('#wrap-paraguas-destinos');
+        if (box) box.hidden = !e.target.checked;
+    });
+
     body.querySelector('#form-modal-empresa')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const form = e.currentTarget;
         const btn = form.querySelector('button[type="submit"]');
         const fd = new FormData(form);
-        fd.set('solo_inventario', body.querySelector('#cfg-emp-solo-inv')?.checked ? '1' : '0');
+        const esParaguas = Boolean(body.querySelector('#cfg-emp-solo-inv')?.checked);
+        fd.set('solo_inventario', esParaguas ? '1' : '0');
+        const destinosIds = esParaguas
+            ? Array.from(body.querySelectorAll('.chk-paraguas-destino:checked')).map((c) => Number(c.value)).filter(Boolean)
+            : [];
+        fd.set('paraguas_empresas_ids', JSON.stringify(destinosIds));
         btn.disabled = true;
         try {
             await guardarEmpresaFormData(fd);
@@ -307,7 +377,7 @@ function renderSedes(contenedor) {
 
     const opcionesEmp = [
         '<option value="">Todas las empresas (global)</option>',
-        ...empresas.filter((e) => Number(e.activa) !== 0 && Number(e.solo_inventario) !== 1).map((e) => `<option value="${e.id}">${escaparHtml(e.nombre)}</option>`)
+        ...empresas.filter((e) => Number(e.activa) !== 0).map((e) => `<option value="${e.id}">${escaparHtml(e.nombre)}</option>`)
     ].join('');
 
     const meta = paginarLista(sedes, pagSedes);

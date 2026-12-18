@@ -167,7 +167,7 @@ if ($method === 'GET') {
             $incidencias = 0;
             foreach ($historial as $h) {
                 $condDev = mb_strtolower(trim((string) ($h['condicion_devolucion'] ?? '')), 'UTF-8');
-                if ($condDev !== '' && $condDev !== 'buen estado') {
+                if ($condDev !== '' && $condDev !== 'buen estado' && $condDev !== 'anulación de acta' && $condDev !== 'anulacion de acta') {
                     $incidencias++;
                 }
             }
@@ -231,7 +231,7 @@ if ($method === 'GET') {
                     WHERE a.colaborador_id = c.id
                       AND a.condicion_devolucion IS NOT NULL
                       AND a.condicion_devolucion <> ''
-                      AND LOWER(a.condicion_devolucion) <> 'buen estado') AS total_incidencias
+                      AND LOWER(a.condicion_devolucion) NOT IN ('buen estado', 'anulación de acta', 'anulacion de acta')) AS total_incidencias
             FROM colaboradores c
             LEFT JOIN colaboradores sup ON sup.id = c.supervisor_id
             LEFT JOIN empresas e ON e.id = c.empresa_id
@@ -339,11 +339,10 @@ if ($method === 'POST') {
         json_error('El nombre del colaborador es obligatorio.', 400);
     }
     if ($empresaId !== null) {
-        $stmtEmp = $pdo->prepare('SELECT nombre, solo_inventario FROM empresas WHERE id = ?');
+        $stmtEmp = $pdo->prepare('SELECT id, activa FROM empresas WHERE id = ?');
         $stmtEmp->execute([$empresaId]);
-        $empRow = $stmtEmp->fetch();
-        if ($empRow && (int) ($empRow['solo_inventario'] ?? 0) === 1) {
-            json_error("\"{$empRow['nombre']}\" es un paraguas exclusivo de inventario y no puede asignarse como empresa de un colaborador.", 400);
+        if (!$stmtEmp->fetch()) {
+            json_error('La empresa seleccionada no existe en la base de datos.', 400);
         }
     }
     if ($tipo === 'Persona' && $cedula !== '' && !preg_match('/^[VE]-\d{6,10}$/', $cedula)) {

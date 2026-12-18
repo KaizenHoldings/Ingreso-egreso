@@ -1,11 +1,11 @@
 // modulos/plantillas.js - Plantillas HTML puras y bloques compartidos para Actas de Ingreso y Egreso
-import { obtenerAuthGlobal } from './estado.js';
+import { obtenerAuthGlobal } from './estado.js?v=20261218e';
 import {
     escaparHtml,
     formatearFechaActa,
     obtenerNombreColaborador,
     filtrarEquiposValidos
-} from './formato.js';
+} from './formato.js?v=20261218c';
 
 // ============================================================================
 // Bloques reutilizables de documento
@@ -510,7 +510,149 @@ export function construirPaginasEgreso(datos) {
     return [paginaEgreso];
 }
 
+export function construirPaginasCambio(datos) {
+    const devueltos = Array.isArray(datos.equiposDevolver)
+        ? datos.equiposDevolver
+        : (Array.isArray(datos.equiposCambioDevolver) ? datos.equiposCambioDevolver.filter((eq) => eq.seleccionado) : []);
+    const entregados = filtrarEquiposValidos(
+        Array.isArray(datos.equiposEntregar)
+            ? datos.equiposEntregar
+            : (Array.isArray(datos.equiposCambioEntregar) ? datos.equiposCambioEntregar : [])
+    );
+
+    if (devueltos.length === 0 && entregados.length === 0) {
+        return [];
+    }
+
+    const fechaFormateada = formatearFechaActa(datos.fecha);
+    const nombreCompleto = obtenerNombreColaborador(datos);
+    const responsableTi = (datos.responsableTi || '').trim() || 'Sistema IT';
+    const motivoFinal = datos.motivoCambio === 'Otro' && datos.motivoCambioOtro?.trim()
+        ? datos.motivoCambioOtro.trim()
+        : (datos.motivoCambio || datos.motivoEgreso || 'Cambio / Movimiento de activos');
+
+    const seccionDevueltos = devueltos.length > 0 ? `
+        <div style="margin-bottom: 14px;">
+            <div style="background: #fef2f2; border-left: 4px solid #e11d48; padding: 6px 10px; font-weight: bold; font-size: 0.9rem; color: #881337;">Equipos Devueltos</div>
+            <table style="width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 0.82rem;">
+                <thead>
+                    <tr style="background: #e2e8f0;">
+                        <th style="border: 1px solid #cbd5e1; padding: 6px; text-align: left;">TIPO</th>
+                        <th style="border: 1px solid #cbd5e1; padding: 6px; text-align: left;">MARCA</th>
+                        <th style="border: 1px solid #cbd5e1; padding: 6px; text-align: left;">MODELO</th>
+                        <th style="border: 1px solid #cbd5e1; padding: 6px; text-align: left;">SERIE</th>
+                        <th style="border: 1px solid #cbd5e1; padding: 6px; text-align: left;">CONDICIÓN</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${devueltos.map((eq) => `
+                        <tr>
+                            <td style="border: 1px solid #cbd5e1; padding: 6px;">${escaparHtml(eq.tipo || '-')}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 6px;">${escaparHtml(eq.marca || '-')}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 6px;">${escaparHtml(eq.modelo || '-')}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 6px;">${escaparHtml(eq.serie || '-')}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 6px;">${escaparHtml(eq.condicion || 'Buen estado')}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        </div>
+    ` : '';
+
+    const seccionEntregados = entregados.length > 0 ? `
+        <div style="margin-bottom: 14px;">
+            <div style="background: #ecfdf5; border-left: 4px solid #059669; padding: 6px 10px; font-weight: bold; font-size: 0.9rem; color: #065f46;">Equipos Entregados / Asignados</div>
+            <table style="width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 0.82rem;">
+                <thead>
+                    <tr style="background: #e2e8f0;">
+                        <th style="border: 1px solid #cbd5e1; padding: 6px; text-align: left;">TIPO</th>
+                        <th style="border: 1px solid #cbd5e1; padding: 6px; text-align: left;">MARCA</th>
+                        <th style="border: 1px solid #cbd5e1; padding: 6px; text-align: left;">MODELO</th>
+                        <th style="border: 1px solid #cbd5e1; padding: 6px; text-align: left;">SERIE</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${entregados.map((eq) => `
+                        <tr>
+                            <td style="border: 1px solid #cbd5e1; padding: 6px;">${escaparHtml(eq.tipo || '-')}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 6px;">${escaparHtml(eq.marca || '-')}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 6px;">${escaparHtml(eq.modelo || '-')}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 6px;">${escaparHtml(eq.serie || '-')}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        </div>
+    ` : '';
+
+    let clausulaLegal = '';
+    if (devueltos.length > 0 && entregados.length > 0) {
+        clausulaLegal = `
+            <p style="margin-bottom: 6px;">Por medio de la presente se deja constancia de la devolución de los activos retirados y la entrega en custodia de los nuevos equipos detallados anteriormente, manteniendo al colaborador activo y vigentes sus accesos corporativos.</p>
+            <p style="margin: 0;">Ambas partes verifican el estado físico descrito de los equipos devueltos y recibidos, asumiendo el colaborador la responsabilidad del cuidado, uso correcto y devolución futura de los activos asignados.</p>
+        `;
+    } else if (devueltos.length > 0) {
+        clausulaLegal = `
+            <p style="margin-bottom: 6px;">Por medio de la presente se deja constancia de la devolución y recepción de los activos tecnológicos detallados anteriormente, correspondientes a un movimiento de equipo de un colaborador activo.</p>
+            <p style="margin: 0;">Ambas partes verifican el estado físico descrito de los equipos recibidos y confirman el cierre de la custodia sobre los activos aquí indicados, manteniendo vigentes las credenciales corporativas del colaborador.</p>
+        `;
+    } else {
+        clausulaLegal = `
+            <p style="margin-bottom: 6px;">Certifico que los activos tecnológicos adicionales detallados anteriormente me han sido entregados en perfectas condiciones para cumplir mis funciones, manteniendo vigentes mis asignaciones previas y accesos corporativos.</p>
+            <p style="margin: 0;">Asumo la responsabilidad del cuidado, uso adecuado y devolución de los equipos recibidos cuando me sean requeridos por el departamento de Tecnología de la Información.</p>
+        `;
+    }
+
+    const paginaCambio = `
+        <div class="acta-hoja" style="font-family: Arial, sans-serif; padding: 24px; max-width: 750px; margin: 0 auto; color: #1e293b; background: #ffffff;">
+            ${renderEncabezadoCorporativo({
+                empresaNombre: datos.empresaNombre,
+                empresaLogo: datos.empresaLogo,
+                titulo: 'Acta de Cambio / Movimiento de Activos',
+                fechaFormateada,
+                codigoActa: datos.codigoActa || ''
+            })}
+            ${renderTablaDatosColaborador({
+                nombreCompleto,
+                supervisor: datos.supervisor,
+                cedula: datos.cedula,
+                empresaNombre: datos.empresaNombre,
+                sede: datos.sede,
+                cargo: datos.cargo,
+                etiquetaExtra: 'Motivo del Cambio',
+                valorExtra: motivoFinal,
+                marginBottom: '14px'
+            })}
+
+            ${seccionDevueltos}
+            ${seccionEntregados}
+
+            ${renderBloqueObservaciones(datos.observaciones, 'Observaciones del cambio', 'margin-top: 10px; margin-bottom: 12px;')}
+
+            <div style="margin-top: 14px; text-align: justify; font-size: 0.78rem; color: #475569; line-height: 1.4;">
+                ${clausulaLegal}
+            </div>
+
+            ${renderBloqueFirmas({
+                tituloIzq: 'Colaborador',
+                nombreIzq: nombreCompleto,
+                tituloDer: 'Responsable TI',
+                nombreDer: responsableTi
+            })}
+        </div>
+    `;
+
+    return [paginaCambio];
+}
+
 export function construirPaginasActaDetalladas(datos) {
+    if (datos.tipoActa === 'cambio') {
+        return construirPaginasCambio(datos).map((html) => ({
+            id: 'cambio',
+            etiqueta: 'Acta de Cambio',
+            html
+        }));
+    }
     if (datos.tipoActa === 'egreso') {
         const etq = datos.devolucionParcial ? 'Acta de Devolución' : 'Acta de Egreso';
         return construirPaginasEgreso(datos).map((html) => ({

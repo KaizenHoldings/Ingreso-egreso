@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manual de Procedimientos para Nuevos Ingresos — Kaizen Holdings IT</title>
+<style>
+  :root {
+    --navy: #0f314c;
+    --navy-dark: #0b2438;
+    --blue: #0284c7;
+    --primary: #1d4ed8;
+    --primary-soft: #eff6ff;
+    --amber-bg: #fffbeb;
+    --amber-border: #f59e0b;
+    --amber-text: #92400e;
+    --green-bg: #f0fdf4;
+    --green-border: #16a34a;
+    --text: #1e293b;
+    --muted: #475569;
+    --border: #cbd5e1;
+    --border-soft: #e2e8f0;
+    --bg: #f8fafc;
+  }
+
+  * { box-sizing: border-box; }
+
+  @page {
+    size: Letter portrait;
+    margin: 18mm 16mm 22mm 16mm;
+    @bottom-left {
+      content: "Elaboración: 17-12-2026  |  Rev. 02  |  Últ. Rev.: 17-12-2026";
+      font-family: 'Segoe UI', Arial, sans-serif;
+      font-size: 8pt;
+      color: #475569;
+      border-top: 1px solid #cbd5e1;
+      padding-top: 6px;
+      width: 100%;
+    }
+    @bottom-right {
+      content: "Página " counter(page) " de " counter(pages);
+      font-family: 'Segoe UI', Arial, sans-serif;
+      font-size: 8pt;
+      font-weight: 600;
+      color: #0f314c;
+      border-top: 1px solid #cbd5e1;
+      padding-top: 6px;
+    }
+  }
+
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    font-size: 10pt;
+    line-height: 1.55;
+  }
+
+  .doc-container {
+    max-width: 900px;
+    margin: 24px auto;
+    background: #ffffff;
+    border: 1px solid var(--border-soft);
+    border-radius: 12px;
+    padding: 34px 40px;
+    box-shadow: 0 8px 28px rgba(15, 49, 76, 0.06);
+  }
+
+  .doc-eyebrow {
+    font-size: 9pt;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--blue);
+    text-transform: uppercase;
+    margin: 0 0 6px;
+  }
+
+  h1.doc-title {
+    font-size: 21pt;
+    font-weight: 800;
+    color: var(--navy);
+    margin: 0 0 16px;
+    line-height: 1.18;
+  }
+
+  .control-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0 0 22px;
+    font-size: 9.2pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .control-table th.control-head {
+    background: var(--navy);
+    color: #ffffff;
+    text-align: left;
+    padding: 8px 12px;
+    font-size: 9.2pt;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border: 1px solid var(--navy);
+  }
+  .control-table td {
+    border: 1px solid var(--border);
+    padding: 7px 11px;
+    vertical-align: top;
+  }
+  .control-table td.lbl {
+    background: #f8fafc;
+    font-weight: 700;
+    color: var(--navy);
+    width: 19%;
+  }
+
+  .toc-box {
+    background: #f8fafc;
+    border: 1px solid var(--border-soft);
+    border-left: 4px solid var(--blue);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 0 0 22px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .toc-title {
+    font-size: 9pt;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--navy);
+    margin: 0 0 8px;
+  }
+  .toc-cols {
+    column-count: 2;
+    column-gap: 20px;
+    font-size: 8.6pt;
+    line-height: 1.48;
+  }
+  .toc-cols a {
+    display: block;
+    color: var(--text);
+    text-decoration: none;
+    padding: 1.5px 0;
+  }
+  .toc-cols a.toc-l1 {
+    font-weight: 700;
+    color: var(--navy);
+    margin-top: 4px;
+  }
+  .toc-cols a.toc-l2 {
+    padding-left: 12px;
+    color: var(--muted);
+  }
+
+  h2 {
+    font-size: 14pt;
+    font-weight: 800;
+    color: var(--navy);
+    margin: 26px 0 10px;
+    padding-bottom: 5px;
+    border-bottom: 2px solid var(--blue);
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  h3 {
+    font-size: 11.8pt;
+    font-weight: 700;
+    color: var(--navy);
+    margin: 18px 0 8px;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  h4 {
+    font-size: 10.2pt;
+    font-weight: 700;
+    color: var(--primary);
+    margin: 12px 0 5px;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  p {
+    margin: 0 0 8px;
+    text-align: left;
+  }
+
+  .role-line {
+    font-size: 9.5pt;
+    margin: 0 0 8px;
+    color: var(--navy);
+  }
+
+  ol, ul {
+    margin: 4px 0 10px;
+    padding-left: 22px;
+  }
+  li {
+    margin-bottom: 5px;
+  }
+  li > ul {
+    margin-top: 4px;
+    margin-bottom: 4px;
+  }
+
+  code {
+    background: #f1f5f9;
+    color: #0f172a;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.9em;
+    font-family: Consolas, 'Courier New', monospace;
+  }
+
+  .callout {
+    background: var(--primary-soft);
+    border: 1px solid #bfdbfe;
+    border-left: 4px solid var(--primary);
+    border-radius: 7px;
+    padding: 10px 14px;
+    margin: 12px 0 14px;
+    font-size: 9.2pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .callout-warn {
+    background: var(--amber-bg);
+    border: 1px solid #fde68a;
+    border-left: 4px solid var(--amber-border);
+    color: var(--amber-text);
+  }
+  .callout-ok {
+    background: var(--green-bg);
+    border: 1px solid #bbf7d0;
+    border-left: 4px solid var(--green-border);
+    color: #166534;
+  }
+
+  table.data-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0 14px;
+    font-size: 9pt;
+  }
+  table.data-tbl thead {
+    display: table-header-group;
+  }
+  table.data-tbl th {
+    background: #f1f5f9;
+    color: var(--navy);
+    font-weight: 700;
+    text-align: left;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+  }
+  table.data-tbl td {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+  table.data-tbl tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  table.data-tbl tbody tr:nth-child(even) td {
+    background: #fafcff;
+  }
+
+  .shot-figure {
+    margin: 12px 0 16px;
+    padding: 8px 10px;
+    background: #f8fafc;
+    border: 1px solid var(--border-soft);
+    border-radius: 9px;
+    text-align: center;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .shot-figure img {
+    max-width: 100%;
+    max-height: 112mm;
+    width: auto;
+    height: auto;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    display: block;
+    margin: 0 auto;
+  }
+  .shot-figure figcaption {
+    margin-top: 6px;
+    font-size: 8.3pt;
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .checklist-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 10px 0 14px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .checklist-box ul {
+    list-style: none;
+    padding-left: 0;
+    margin: 0;
+  }
+  .checklist-box li {
+    padding-left: 20px;
+    position: relative;
+    margin-bottom: 6px;
+  }
+  .checklist-box li::before {
+    content: "☐";
+    position: absolute;
+    left: 0;
+    color: var(--primary);
+    font-weight: 700;
+  }
+
+  .page-break {
+    page-break-before: always;
+    break-before: page;
+  }
+
+  .web-toolbar {
+    max-width: 900px;
+    margin: 16px auto 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 4px;
+  }
+  .btn-print {
+    background: var(--navy);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-weight: 600;
+    font-size: 0.88rem;
+    cursor: pointer;
+  }
+
+  @media print {
+    * {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    body { background: #ffffff; }
+    .web-toolbar { display: none !important; }
+    .doc-container {
+      max-width: none;
+      margin: 0;
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="web-toolbar">
+  <span style="font-size:0.85rem;color:#475569;font-weight:600;">Kaizen Holdings IT · Manual de Procedimientos de Nuevos Ingresos (Rev. 02)</span>
+  <button class="btn-print" onclick="window.print()">Imprimir / Guardar PDF</button>
+</div>
+
+<div class="doc-container">
+  <p class="doc-eyebrow">KAIZEN HOLDINGS · TECNOLOGÍA DE LA INFORMACIÓN</p>
+  <h1 class="doc-title">Manual de procedimientos para nuevos ingresos</h1>
+
+  <table class="control-table">
+    <thead>
+      <tr>
+        <th colspan="4" class="control-head">FICHA DE CONTROL DEL PROCEDIMIENTO</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="lbl">Área Responsable</td>
+        <td style="width:31%;">Tecnología de la Información (IT)</td>
+        <td class="lbl">Alcance</td>
+        <td style="width:31%;">Las empresas pertenecientes al holding.</td>
+      </tr>
+      <tr>
+        <td class="lbl">Disparador</td>
+        <td>Correo oficial de notificación de ingreso</td>
+        <td class="lbl">Aplica a</td>
+        <td>Todo personal de nuevo ingreso, reingreso o reasignación</td>
+      </tr>
+      <tr>
+        <td class="lbl">Herramientas clave</td>
+        <td>Microsoft 365, Aplicativo <strong>Actas IT</strong>, SharePoint, SentinelOne, BitLocker, Kaizen Hub y Biométricos</td>
+        <td class="lbl">Versión / Fecha</td>
+        <td>Revisión 02 · 17-12-2026</td>
+      </tr>
+      <tr>
+        <td class="lbl">Objetivo</td>
+        <td colspan="3">Garantizar un aprovisionamiento completo, seguro y sin errores antes de la incorporación del colaborador, asegurando trazabilidad integral de licencias, cuentas corporativas, activos tecnológicos, actas digitales y accesos biométricos.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="toc-box">
+    <div class="toc-title">Contenido del Manual de Ingresos</div>
+    <div class="toc-cols">
+      <a class="toc-l1" href="#sec-1">1. Recepción y validación previa</a>
+      <a class="toc-l2" href="#sec-1-1">1.1 Recepción, validación y verificación en inventario</a>
+      <a class="toc-l1" href="#sec-2">2. Creación de cuentas, accesos y registro en Actas IT</a>
+      <a class="toc-l2" href="#sec-2-1">2.1 Creación de usuario en Microsoft 365</a>
+      <a class="toc-l2" href="#sec-2-2">2.2 Registro y Hoja de Bienvenida en Actas IT</a>
+      <a class="toc-l2" href="#sec-2-3">2.3 Casos especiales: sin correo, sin equipo, reingreso y áreas</a>
+      <a class="toc-l1" href="#sec-3">3. Preparación del equipo de computación</a>
+      <a class="toc-l2" href="#sec-3-1">3.1 Preparación de equipo reasignado</a>
+      <a class="toc-l2" href="#sec-3-2">3.2 Preparación de equipo nuevo</a>
+      <a class="toc-l2" href="#sec-3-3">3.3 Instalación de Kaizen Hub y Control de Calidad</a>
+      <a class="toc-l1" href="#sec-4">4. Entrega, inventario y control de acceso biométrico</a>
+      <a class="toc-l2" href="#sec-4-1">4.1 Acta de Entrega e inventario en Actas IT y SharePoint</a>
+      <a class="toc-l2" href="#sec-4-2">4.2 Registro en el sistema biométrico</a>
+      <a class="toc-l1" href="#sec-5">5. Cierre del proceso y administración</a>
+      <a class="toc-l2" href="#sec-5-1">5.1 Verificación final del aprovisionamiento</a>
+      <a class="toc-l2" href="#sec-5-2">5.2 Configuración de empresas, logos, QRs y controles Poka-Yoke</a>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- SECCIÓN 1 -->
+  <!-- ====================================================================== -->
+  <h2 id="sec-1">1. Recepción y validación previa</h2>
+
+  <h3 id="sec-1-1">1.1. Procedimiento de recepción y validación previa de la notificación de nuevo ingreso</h3>
+  <h4>1.1.1. Objetivo</h4>
+  <p>Establecer los controles previos que se ejecutan al recibir la notificación de nuevo ingreso, con el fin de prevenir retrabajos, demoras o asignaciones incorrectas antes de crear cuentas, preparar equipos o emitir documentos.</p>
+
+  <h4>1.1.2. Alcance</h4>
+  <p>Aplica al Analista de IT y, para consultas, al supervisor directo del nuevo ingreso (o área solicitante) y a Captación y Desarrollo (RRHH). Inicia con la recepción del correo oficial de notificación de nuevo ingreso emitido por Captación y Desarrollo (RRHH) y finaliza con la validación de datos, aplicativos adicionales, licencias y disponibilidad de hardware en <strong>Actas IT</strong>, derivando al procedimiento 2.1 (o directamente al 2.2/2.3 si el colaborador no requiere correo corporativo).</p>
+
+  <h4>1.1.3. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li>Reciba el correo oficial de notificación de nuevo ingreso emitido por Captación y Desarrollo (RRHH).</li>
+    <li>Verifique que el correo contenga los datos obligatorios indicados: <strong>empresa, nombre y apellido completo, cédula de identidad, correo personal, lista de distribución, teléfono, cargo, supervisor directo, ubicación física y fecha de ingreso</strong>. Si falta algún dato crítico o existe ambigüedad, solicite aclaración inmediata por correo antes de continuar.</li>
+    <li>Contacte al supervisor directo del nuevo ingreso (o valide con el área solicitante) para confirmar los requerimientos específicos del puesto:
+      <ul>
+        <li><strong>Aplicativos especializados:</strong> confirme si el cargo requiere instalación o acceso a sistemas adicionales como Profit, Adobe Photoshop, Adobe Illustrator, Power BI, Microsoft Project u otro software autorizado.</li>
+        <li><strong>Permisos y recursos compartidos:</strong> confirme si el colaborador requiere listas de distribución, buzones compartidos o impresoras específicas desde el primer día.</li>
+        <li><strong>Requerimiento de correo y equipo:</strong> confirme si el puesto amerita licencia de Microsoft 365 y/o asignación de hardware (si no requiere ninguno, el alta se registra directamente en <strong>Actas IT</strong> sin emitir documentos vacíos).</li>
+      </ul>
+    </li>
+    <li>Si el colaborador requiere correo corporativo, ingrese al <strong>Centro de Administración de Microsoft 365</strong> y verifique que exista una licencia disponible para la empresa correspondiente. Si no hay disponibilidad, escale de inmediato la solicitud de compra o reasignación.</li>
+    <li>Ingrese al aplicativo <strong>Actas IT → Inventario → Equipos (Hardware)</strong> (ver Figura 1) y confirme si se asignará un equipo nuevo o un equipo reasignado en estado <code>Disponible</code>, validando su estado físico, historial de custodia (<em>Traza</em> — Figura 2) e incidencias previas.</li>
+    <li>Continúe en el procedimiento <strong>2.1 Procedimiento de Creación de Usuario en Microsoft 365</strong> (o en <strong>2.2 / 2.3</strong> si el puesto no utiliza correo corporativo).</li>
+  </ol>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/13_inventario_equipos.png" alt="Inventario de Equipos en Actas IT" loading="eager">
+    <figcaption>Figura 1: Módulo <strong>Inventario → Equipos (Hardware)</strong> en Actas IT para validar equipos disponibles en stock, condición física, cantidad de manos e incidencias.</figcaption>
+  </figure>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/14_modal_traza_equipo.png" alt="Traza histórica del equipo en Actas IT" loading="eager">
+    <figcaption>Figura 2: Consulta de <strong>Traza del equipo</strong> para auditar custodios previos y condición de devolución antes de aprobar una reasignación.</figcaption>
+  </figure>
+
+  <!-- ====================================================================== -->
+  <!-- SECCIÓN 2 -->
+  <!-- ====================================================================== -->
+  <h2 id="sec-2">2. Creación de cuentas, accesos y registro en Actas IT</h2>
+
+  <h3 id="sec-2-1">2.1. Procedimiento de creación de usuario en Microsoft 365</h3>
+  <h4>2.1.1. Objetivo</h4>
+  <p>Estandarizar la creación del usuario corporativo en Microsoft 365, con el fin de garantizar un aprovisionamiento completo, seguro y sin errores de correo, licencia, perfil organizacional y accesos.</p>
+
+  <h4>2.1.2. Alcance</h4>
+  <p>Aplica al Analista de IT. Inicia cuando el nuevo ingreso requiere correo corporativo y la notificación ha sido validada (procedimiento 1.1), y finaliza con el usuario creado, licenciado, configurado con sus datos de perfil y asignado a los grupos y listas de distribución obligatorios.</p>
+
+  <h4>2.1.3. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li>Ingrese al <strong>Centro de Administración de Microsoft 365</strong>: <code>https://admin.microsoft.com</code>.</li>
+    <li>Navegue a <strong>Usuarios &gt; Usuarios activos</strong> y haga clic en el botón <strong>Agregar un usuario</strong>.</li>
+    <li>En la pantalla <strong>Información básica</strong>, introduzca los siguientes campos:
+      <ul>
+        <li><strong>Nombre:</strong> ingrese el nombre del colaborador.</li>
+        <li><strong>Apellido:</strong> ingrese el apellido del colaborador.</li>
+        <li><strong>Nombre de usuario:</strong> ingrese el usuario con la <strong>primera letra del nombre seguida del primer apellido</strong>, en minúsculas, sin espacios ni acentos (ejemplo: <code>jperez</code>).</li>
+        <li><strong>Dominio:</strong> seleccione el dominio de la empresa del colaborador.</li>
+        <li><strong>Contraseña:</strong> marque la opción <strong>"Generar automáticamente"</strong> y marque la casilla <strong>"Requerir que este usuario cambie la contraseña la primera vez que inicie sesión"</strong>. Copie y conserve temporalmente esta clave para incorporarla en la Hoja de Bienvenida del paso 2.2.</li>
+      </ul>
+    </li>
+    <li>En la pantalla de <strong>Licencias de productos</strong>, seleccione la ubicación <strong>Venezuela</strong> y asigne la licencia correspondiente según el tipo de usuario (<em>Microsoft 365 Empresa Estándar</em>, <em>Empresa Básico</em>, <em>Exchange Online Plan 1</em> u otra aplicable).</li>
+    <li>En la pantalla <strong>Configuración opcional</strong>:
+      <ul>
+        <li>Confirme que en <strong>Roles</strong> esté seleccionada la opción <strong>Usuario (sin acceso de administración)</strong>.</li>
+        <li>Despliegue <strong>Información del perfil</strong> y complete exactamente todos los campos conforme al correo de notificación de RRHH:
+          <ul>
+            <li><strong>Puesto:</strong> cargo o rol actual del colaborador.</li>
+            <li><strong>Departamento:</strong> departamento indicado por RRHH en el correo de notificación.</li>
+            <li><strong>Oficina:</strong> ubicación del colaborador escrita igual que en los demás usuarios, sin opciones duplicadas.</li>
+            <li><strong>Teléfono móvil:</strong> número con el formato <code>XXXX-XXXXXXX</code>.</li>
+            <li><strong>Dirección:</strong> dirección de la sede correspondiente.</li>
+            <li><strong>Población:</strong> repita el valor del campo <em>Oficina</em>.</li>
+            <li><strong>Estado o provincia:</strong> <code>Distrito Capital</code> / <code>Mérida</code> / <code>Miranda</code> según corresponda.</li>
+            <li><strong>Código postal:</strong> ingrese el <strong>Grado de Responsabilidad</strong> correspondiente al cargo (<em>Dirección, Gerencial, Supervisorio, Especialista, Asistencia u Operativo</em>).</li>
+            <li><strong>País o región:</strong> seleccione <code>Venezuela</code>.</li>
+          </ul>
+        </li>
+      </ul>
+    </li>
+    <li>En la pantalla <strong>Revisar y finalizar</strong>, audite visualmente el nombre, correo, dominio y licencia asignada y haga clic en el botón <strong>Terminar de agregar</strong>.</li>
+    <li>Asigne al usuario a los <strong>grupos de seguridad, equipos y listas de distribución</strong> obligatorios según la empresa y la validación previa con el supervisor.</li>
+    <li>Continúe en el procedimiento <strong>2.2 Procedimiento de Registro y Emisión de Hoja de Bienvenida en Actas IT</strong>.</li>
+  </ol>
+
+  <h3 id="sec-2-2">2.2. Procedimiento de registro del colaborador y emisión de Hoja de Bienvenida en Actas IT</h3>
+  <h4>2.2.1. Objetivo</h4>
+  <p>Centralizar el alta del colaborador en la base de datos corporativa y emitir su <strong>Hoja de Bienvenida en PDF</strong> mediante el aplicativo <strong>Actas IT</strong>, incluyendo automáticamente el logo corporativo de su empresa, credenciales temporales (si posee correo), código QR de Wi-Fi corporativo y códigos QR de Microsoft Authenticator (Android e iOS).</p>
+
+  <h4>2.2.2. Alcance</h4>
+  <p>Aplica al Analista de IT. Inicia una vez validado el ingreso (y creado el usuario en Microsoft 365 si corresponde) y finaliza con el colaborador registrado en MySQL y su Hoja de Bienvenida generada en PDF.</p>
+
+  <h4>2.2.3. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li>Ingrese al aplicativo web <strong>Actas IT</strong> en la vista principal <strong>Generar Acta → Acta de Ingreso</strong> (acento azul). Verifique que el indicador superior <code>MySQL</code> esté en verde.</li>
+    <li><strong>Verifique si el colaborador ya existe en la base de datos:</strong> utilice el buscador superior <em>Buscar colaborador en base de datos (o crear nuevo)</em> (Figuras 3 y 4).
+      <ul>
+        <li>Si ya figura como <strong>Activo</strong> o como <strong>Egresado · Reingreso</strong>, selecciónelo para evitar duplicados (sus datos de identidad se cargan bloqueados para integridad).</li>
+        <li>Si es un colaborador nuevo, pulse <strong>Crear colaborador nuevo desde cero en el formulario</strong> o continúe directamente en la sección 01.</li>
+      </ul>
+    </li>
+  </ol>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/01_ingreso_formulario.png" alt="Pantalla inicial de Generar Acta — Acta de Ingreso" loading="eager">
+    <figcaption>Figura 3: Pantalla inicial de <strong>Generar Acta — Acta de Ingreso</strong> con buscador de colaboradores, sección 01 (Datos Corporativos) y sección 02 (Datos del Colaborador).</figcaption>
+  </figure>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/02_ingreso_buscador_dropdown.png" alt="Buscador de colaboradores en modo Ingreso" loading="eager">
+    <figcaption>Figura 4: Desplegable del buscador inteligente de colaboradores (renderizado en portal sin recortes) con badges de estado y botón inferior para alta desde cero.</figcaption>
+  </figure>
+
+  <ol start="3">
+    <li><strong>Sección <code>01</code> — Datos Corporativos y Emisión:</strong>
+      <ul>
+        <li><strong>Empresa emisora <code>*</code>:</strong> seleccione la empresa del holding a la que ingresa el colaborador. La píldora <strong>ACTIVOS</strong> confirma con puntos verdes que el <em>Logo (H/V)</em>, <em>QR Wi-Fi</em> y <em>QRs Authenticator Android/iOS</em> están configurados. <em>(Las empresas marcadas como "Paraguas solo de inventario", p. ej. CONSULTORA TMS, C.A., no se muestran aquí).</em></li>
+        <li><strong>Sede / Ubicación:</strong> el sistema filtra y preselecciona automáticamente la sede correspondiente a la empresa.</li>
+        <li><strong>Fecha del acta <code>*</code>:</strong> verifique o ajuste a la fecha efectiva de ingreso/entrega (cualquier fecha calendario válida).</li>
+        <li><strong>Responsable TI (Firma):</strong> confirme el analista/firmante de TI predeterminado.</li>
+      </ul>
+    </li>
+    <li><strong>Sección <code>02</code> — Datos del Colaborador:</strong>
+      <ul>
+        <li><strong>Tipo:</strong> deje <code>Persona</code> (o cambie a <code>Área / Departamento</code> para equipos compartidos).</li>
+        <li><strong>Nombre <code>*</code></strong> y <strong>Apellido <code>*</code>:</strong> al escribirlos, el sistema sugiere automáticamente el correo corporativo en la sección 03 usando el dominio configurado para la empresa.</li>
+        <li><strong>Cédula / C.I. <code>*</code>:</strong> elija prefijo <code>V-</code> o <code>E-</code> y escriba solo dígitos (6 a 10). Si la cédula ya existe en BD, aparecerá una alerta Poka-Yoke para cargar al colaborador sin duplicarlo.</li>
+        <li><strong>Cargo:</strong> ingrese el cargo oficial notificado por RRHH.</li>
+        <li><strong>Supervisor directo (de BD):</strong> utilice el <strong>combobox inteligente</strong> con búsqueda en tiempo real independiente del orden de palabras e insensible a mayúsculas y acentos (ej. <code>perez juan</code> o <code>Juan Pérez</code> encuentran el mismo registro; también filtra por cargo, empresa, sede o cédula). Seleccione al supervisor de la lista desplegable amplia (aparecerá como chip removible con <code>×</code>).</li>
+      </ul>
+    </li>
+    <li><strong>Sección <code>03</code> — Hoja de Bienvenida y Accesos Corporativos</strong> (Figura 5):
+      <ul>
+        <li>Mantenga encendido el interruptor <strong>Incluir Hoja de Bienvenida</strong>.</li>
+        <li><strong>Correo corporativo (opcional):</strong> verifique el correo creado en Microsoft 365 (o déjelo <strong>vacío</strong> si el colaborador no posee correo corporativo; no genera errores ni duplicidad). Si el dominio difiere del configurado para la empresa, el sistema solicita confirmación preventiva antes de emitir.</li>
+        <li><strong>Clave temporal de primer ingreso:</strong> obligatoria (mínimo 4 caracteres) <strong>únicamente cuando se ingresa correo corporativo</strong>. Puede revisarla/ocultarla con el ícono de ojo.</li>
+      </ul>
+    </li>
+  </ol>
+
+  <div class="callout callout-warn">
+    <strong>Seguridad de credenciales:</strong> La clave temporal de primer ingreso se imprime/descarga únicamente en el PDF del momento y <strong>nunca se almacena en MySQL ni en el historial</strong> (en consultas históricas posteriores aparecerá como <code>N/A</code>).
+  </div>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/03_ingreso_accesos_equipos.png" alt="Secciones 03 Accesos y 04 Equipos en Actas IT" loading="eager">
+    <figcaption>Figura 5: Secciones <strong>03. Hoja de Bienvenida y Accesos Corporativos</strong> y <strong>04. Equipos a Entregar (Hardware)</strong> con barra de acciones inferior.</figcaption>
+  </figure>
+
+  <ol start="6">
+    <li><strong>Emitir Hoja de Bienvenida:</strong>
+      <ul>
+        <li>Si entregará el equipo en este mismo acto, continúe en el paso 4.1 dejando encendido también <strong>Incluir Acta de Entrega</strong> (generará un único PDF de 2 páginas: Bienvenida + Entrega).</li>
+        <li>Si emitirá <strong>solo la Hoja de Bienvenida</strong> (el colaborador no recibe equipo o se entregará después), apague el interruptor <strong>Incluir Acta de Entrega</strong> en la sección 04, revise la <strong>Vista Previa</strong> (Figuras 6 y 7) y pulse <strong>Guardar y Descargar PDF</strong> (genera código correlativo <code>ING-AAAA-XXXX</code>).</li>
+        <li><em>Nota:</em> Si requiere reiniciar los campos para registrar a otro colaborador, pulse el botón superior <strong>Reiniciar</strong>.</li>
+      </ul>
+    </li>
+    <li>Si el colaborador recibirá equipo de computación, continúe en el procedimiento <strong>3.1 (Equipo Reasignado)</strong> o <strong>3.2 (Equipo Nuevo)</strong> según corresponda.</li>
+  </ol>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/04a_preview_ingreso_bienvenida_superior.png" alt="Vista Previa Hoja de Bienvenida — Encabezado y credenciales" loading="eager">
+    <figcaption>Figura 6: Vista previa de la <strong>Página 1 · Hoja de Bienvenida</strong> (encabezado corporativo, logo y tarjeta de datos de acceso).</figcaption>
+  </figure>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/04b_preview_ingreso_bienvenida_qrs.png" alt="Vista Previa Hoja de Bienvenida — Outlook y códigos QR" loading="eager">
+    <figcaption>Figura 7: Mitad inferior de la <strong>Hoja de Bienvenida</strong> con aviso de primer inicio de sesión en Outlook, QR Wi-Fi corporativo y QRs de Microsoft Authenticator (Android e iOS).</figcaption>
+  </figure>
+
+  <h3 id="sec-2-3">2.3. Casos especiales de ingreso en Actas IT</h3>
+  <table class="data-tbl">
+    <thead>
+      <tr>
+        <th style="width:26%;">Escenario operativo</th>
+        <th>Procedimiento en Actas IT</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Colaborador SIN equipos ni correo corporativo</strong></td>
+        <td><strong>Opción A (recomendada):</strong> ingrese a <em>Inventario → Colaboradores</em>; el botón principal superior cambia dinámicamente a <strong><code>Registrar colaborador</code></strong>. Complete el modal dejando vacío el correo corporativo y pulse <em>Registrar colaborador</em> (Figura 8).<br><strong>Opción B:</strong> en <em>Generar Acta → Ingreso</em>, apague ambos interruptores (<em>Hoja de Bienvenida</em> y <em>Acta de Entrega</em>); el botón inferior cambiará automáticamente a <strong><code>Guardar colaborador</code></strong> para darlo de alta en MySQL sin emitir PDF vacío.</td>
+      </tr>
+      <tr>
+        <td><strong>Hoja de Bienvenida sin correo corporativo</strong></td>
+        <td>Deje vacío el campo <em>Correo corporativo</em> en la sección 03 (no exigirá clave temporal). La Hoja de Bienvenida mostrará <em>"No asignado / Sin correo corporativo asignado"</em>, omitirá el instructivo de Outlook y conservará el logo corporativo y los códigos QR de Wi-Fi.</td>
+      </tr>
+      <tr>
+        <td><strong>Reingreso de ex-colaborador (estado Egresado)</strong></td>
+        <td>Búsquelo en el buscador superior (aparecerá con etiqueta <code>Egresado · Reingreso</code>). Al guardar el acta de ingreso, MySQL lo reactiva automáticamente a estado <code>activo</code> preservando todo su historial previo.</td>
+      </tr>
+      <tr>
+        <td><strong>Equipo para un Área o Departamento</strong></td>
+        <td>En la sección 02 seleccione <strong>Tipo: <code>Área / Departamento</code></strong> (oculta apellido, cédula, cargo y supervisor) e ingrese el nombre del área (ej. <em>Recepción Torre Principal</em>).</td>
+      </tr>
+      <tr>
+        <td><strong>Entrega de equipo adicional a colaborador activo</strong></td>
+        <td>Desde <em>Inventario → Colaboradores</em> pulse <strong><code>+ Equipo</code></strong> (o cárguelo desde el buscador de Ingreso). Se desactiva la Hoja de Bienvenida por defecto y se conservan intactos los equipos que ya tiene en custodia.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/17_inventario_colaboradores.png" alt="Inventario de Colaboradores con botón dinámico y acciones rápidas" loading="eager">
+    <figcaption>Figura 8: Módulo <strong>Inventario → Colaboradores</strong> (donde el botón principal superior alterna dinámicamente a <strong>Registrar colaborador</strong>) con filtros de estado y acciones directas.</figcaption>
+  </figure>
+
+  <!-- ====================================================================== -->
+  <!-- SECCIÓN 3 -->
+  <!-- ====================================================================== -->
+  <h2 id="sec-3">3. Preparación del equipo de computación</h2>
+
+  <h3 id="sec-3-1">3.1. Procedimiento de preparación de equipo de computación reasignado</h3>
+  <h4>3.1.1. Objetivo</h4>
+  <p>Preparar un equipo existente que se reasigna a un nuevo ingreso, garantizando el saneamiento completo de los datos del usuario anterior y el cumplimiento del estándar técnico y de seguridad corporativo.</p>
+
+  <h4>3.1.2. Alcance</h4>
+  <p>Aplica al Analista de IT. Inicia con la confirmación de que el equipo será reasignado (procedimiento 1.1) y finaliza con el equipo configurado, derivando al procedimiento 3.3.</p>
+
+  <h4>3.1.3. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li>Confirme que el respaldo de información del usuario anterior haya sido completado y autorizado.</li>
+    <li>Cierre todas las sesiones activas (navegadores, Office, OneDrive y Teams) y elimine los archivos o perfiles anteriores innecesarios.</li>
+    <li>Verifique que la cuenta administrativa local esté operativa y que las actualizaciones de Windows pendientes estén instaladas.</li>
+    <li>Cree un nuevo perfil de usuario estándar (sin privilegios de administrador) según el cargo y la empresa del colaborador.</li>
+    <li>Cambie el nombre del equipo con el formato <code>[Tipo de equipo] - [Perfil de usuario]</code> (<code>LT</code> para Laptop o <code>DT</code> para Desktop) y reinicie el equipo para aplicar el cambio.</li>
+    <li>Confirme que <strong>BitLocker</strong> esté activo y que la clave de recuperación esté respaldada en <strong>SharePoint</strong> bajo el serial del equipo.</li>
+    <li>Revise y ajuste las impresoras, escáneres y aplicaciones inherentes al cargo (incluyendo los confirmados en la consulta previa), desinstalando los programas que no correspondan al nuevo rol.</li>
+    <li>Verifique que el antivirus <strong>SentinelOne</strong> esté instalado, activo y actualizado. Si no lo está, instale el agente de SentinelOne y confirme que el equipo reporte correctamente en la consola.</li>
+    <li>Configure el <strong>modo de hibernación</strong> en las Opciones de energía de Windows, verificando que la opción esté habilitada y que el equipo hiberne según el estándar corporativo.</li>
+    <li>Continúe en el procedimiento <strong>3.3 Procedimiento de Instalación de Kaizen Hub y Control de Calidad Previo a la Entrega</strong>.</li>
+  </ol>
+
+  <h3 id="sec-3-2">3.2. Procedimiento de preparación de equipo de computación nuevo</h3>
+  <h4>3.2.1. Objetivo</h4>
+  <p>Configurar un equipo nuevo según el estándar corporativo, con software, cifrado, protección endpoint y registro maestro de inventario completos antes de su entrega.</p>
+
+  <h4>3.2.2. Alcance</h4>
+  <p>Aplica al Analista de IT. Inicia con la confirmación de que se asignará un equipo nuevo (procedimiento 1.1) y finaliza con el equipo configurado y registrado en inventario, derivando al procedimiento 3.3.</p>
+
+  <h4>3.2.3. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li>Encienda e inicialice el equipo sin conexión a internet y realice la configuración base con cuenta local.</li>
+    <li>Cree el perfil administrador con la contraseña corporativa de IT y configure las preguntas de seguridad conforme al estándar interno de IT.</li>
+    <li>Desde el escritorio, conecte el equipo a la red corporativa utilizando el SSID correspondiente a la empresa.</li>
+    <li>Ejecute <strong>Windows Update</strong> y reinicie el equipo las veces necesarias hasta confirmar que el sistema operativo y los controladores estén completamente actualizados.</li>
+    <li>Cambie el nombre del equipo con el formato <code>[Tipo de equipo] - [Perfil de usuario]</code> (<code>LT</code> para Laptop o <code>DT</code> para Desktop) y reinicie el equipo.</li>
+    <li>Cree un nuevo perfil de usuario estándar (sin permisos de administrador) según el cargo y la empresa del colaborador.</li>
+    <li>Instale el software base y los aplicativos requeridos:
+      <ul>
+        <li>Navegadores corporativos, aplicaciones de Microsoft 365 (si corresponde por licencia), <strong>WinRAR</strong> y <strong>AnyDesk</strong> (con la actualización automática desactivada).</li>
+        <li>Antivirus <strong>SentinelOne</strong>: instale el agente y confirme que esté activo y reportando correctamente en la consola.</li>
+        <li>Aplicaciones específicas confirmadas en la consulta previa (por ejemplo, Adobe Photoshop, Adobe Illustrator, Power BI, Microsoft Project, si aplica).</li>
+        <li><strong>Profit 2k8 o Profit 2k12</strong> (si aplica según el cargo), siguiendo el procedimiento interno de instalación de la versión correspondiente.</li>
+      </ul>
+    </li>
+    <li>Active <strong>BitLocker</strong> en la unidad principal y guarde la copia de la clave de recuperación en una unidad externa, dentro de una carpeta nombrada con el <strong>serial del equipo</strong>. Luego respalde dicha carpeta en <strong>SharePoint</strong> y verifique la legibilidad del archivo antes de continuar.</li>
+    <li>Consulte las direcciones <strong>MAC</strong> del equipo (Ethernet y Wi-Fi) y regístrelas en el archivo Excel <strong>Componentes de Kaizen Holdings</strong>. Adicionalmente, dé de alta el activo en <strong>Actas IT → Inventario → Equipos → <code>+ Registrar equipo</code></strong> (Figura 9), indicando Tipo, Marca, Modelo, Serial, Empresa propietaria (incluyendo paraguas de inventario como <code>CONSULTORA TMS, C.A.</code> si aplica), Sede y especificaciones técnicas en Notas.</li>
+    <li>Configure las impresoras y escáneres correspondientes a la sede (para equipos Canon siga el documento interno de instalación) y realice una prueba de impresión.</li>
+    <li>Configure el <strong>modo de hibernación</strong> en las Opciones de energía de Windows, verificando que esté habilitada conforme al estándar corporativo.</li>
+    <li>Continúe en el procedimiento <strong>3.3 Procedimiento de Instalación de Kaizen Hub y Control de Calidad Previo a la Entrega</strong>.</li>
+  </ol>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/15_modal_registrar_equipo.png" alt="Modal Registrar equipo nuevo en inventario en Actas IT" loading="eager">
+    <figcaption>Figura 9: Modal <strong>Registrar equipo en inventario</strong> en Actas IT (botón dinámico <code>+ Registrar equipo</code> en la pestaña Equipos) para incorporar hardware nuevo al stock maestro.</figcaption>
+  </figure>
+
+  <h3 id="sec-3-3">3.3. Procedimiento de instalación de Kaizen Hub y Control de Calidad previo a la entrega</h3>
+  <h4>3.3.1. Objetivo</h4>
+  <p>Instalar <strong>Kaizen Hub</strong> como paso final obligatorio y verificar integralmente el funcionamiento del equipo antes de entregarlo al colaborador.</p>
+
+  <h4>3.3.2. Alcance</h4>
+  <p>Aplica al Analista de IT. Inicia al concluir la preparación del equipo (procedimiento 3.1 o 3.2) y finaliza con el equipo verificado, derivando al procedimiento 4.1.</p>
+
+  <h4>3.3.3. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li>Instale <strong>Kaizen Hub</strong> en el equipo utilizando el instalador corporativo vigente.</li>
+    <li>Inicie sesión en el perfil de usuario estándar creado para el colaborador y verifique cada punto del control de calidad:
+      <ul>
+        <li>Conectividad Wi-Fi corporativa operativa.</li>
+        <li>Apertura correcta de aplicaciones base y especializadas del cargo.</li>
+        <li>Funcionamiento correcto del ícono y acceso de <strong>Kaizen Hub</strong>.</li>
+        <li>Cámara, micrófono y audio operativos.</li>
+        <li>Correcto estado de carga de la batería y del cargador.</li>
+      </ul>
+    </li>
+    <li>Continúe en el procedimiento <strong>4.1 Procedimiento de Acta de Entrega y Actualización de Inventario</strong>.</li>
+  </ol>
+
+  <!-- ====================================================================== -->
+  <!-- SECCIÓN 4 -->
+  <!-- ====================================================================== -->
+  <h2 id="sec-4">4. Entrega, inventario y control de acceso biométrico</h2>
+
+  <h3 id="sec-4-1">4.1. Procedimiento de Acta de Entrega y actualización de inventario (Actas IT + SharePoint)</h3>
+  <h4>4.1.1. Objetivo</h4>
+  <p>Formalizar la entrega del equipo de computación y periféricos mediante un <strong>Acta de Entrega</strong> oficial emitida desde <strong>Actas IT</strong>, actualizando transaccionalmente el inventario en MySQL y resguardando el soporte firmado en SharePoint.</p>
+
+  <h4>4.1.2. Alcance</h4>
+  <p>Aplica al Analista de IT. Inicia con el equipo verificado (procedimiento 3.3) y finaliza con el acta emitida, firmada, resguardada en SharePoint y el inventario actualizado, derivando al procedimiento 4.2.</p>
+
+  <h4>4.1.3. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li>En <strong>Actas IT → Generar Acta → Acta de Ingreso</strong>, verifique que los datos del colaborador estén cargados y active el interruptor <strong>Incluir Acta de Entrega</strong> en la sección <code>04. Equipos a Entregar (Hardware)</code>.</li>
+    <li>Agregue el equipo y periféricos (hasta 15 ítems por acta):
+      <ul>
+        <li><strong>Desde stock disponible (recomendado):</strong> pulse <strong>Seleccionar del inventario</strong> (Figura 10), filtre por serial, marca, modelo o empresa y seleccione el activo. El sistema lo añade con candado (<code>#1 🔒</code>) y bloquea sus atributos técnicos para evitar errores de tipeo o doble asignación.</li>
+        <li><strong>Equipo recién adquirido aún no cargado:</strong> pulse <strong>+ Nuevo equipo</strong> y complete Tipo, Marca, Modelo y Serial (en equipos serializables —Laptop, Desktop, Mini PC, All in One, Monitor, iPad/Tablet, Teléfono Corporativo— Marca, Modelo y Serial son obligatorios).</li>
+        <li>Indique en <strong>Observaciones</strong> accesorios incluidos (cargador, mouse, bolso, adaptadores).</li>
+      </ul>
+    </li>
+  </ol>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/03b_ingreso_stock_picker.png" alt="Selector de stock disponible en Actas IT" loading="eager">
+    <figcaption>Figura 10: Desplegable <strong>Seleccionar del inventario</strong> (renderizado en portal amplio con filtro multi-término sin acentos) para asignar equipos en estado <code>Disponible</code>.</figcaption>
+  </figure>
+
+  <ol start="3">
+    <li>Pulse <strong>Vista Previa</strong> (Figuras 11 y 12) y verifique la consistencia documental antes de emitir: fecha real de entrega, datos del colaborador, supervisor, y <strong>Marca, Modelo y Serial cotejados contra la etiqueta física del equipo</strong>.</li>
+    <li>Pulse <strong>Guardar y Descargar PDF</strong>. El sistema ejecuta una transacción Poka-Yoke en MySQL que:
+      <ul>
+        <li>Genera el código correlativo único <code>ING-AAAA-XXXX</code>.</li>
+        <li>Actualiza automáticamente el equipo a estado <strong><code>Asignado</code></strong> y registra la custodia activa en su <em>Traza</em>.</li>
+        <li>Archiva un snapshot inmutable en el módulo <strong>Historial</strong> (Figura 13) para futura consulta o reimpresión.</li>
+        <li>Descarga el documento PDF oficial tamaño Carta listo para impresión y firma.</li>
+      </ul>
+    </li>
+    <li>Imprima o entregue el documento, recabe la <strong>firma del colaborador</strong> (<em>Recibe</em>) y del <strong>representante de IT</strong> (<em>Entrega TI</em>) y resguarde el soporte firmado en <strong>SharePoint</strong>: <em>Repositorio de activos &gt; Actas de entrega de computación</em>, nombrándolo con <strong>Siglas de Empresa, Nombre y Apellido y Fecha de entrega</strong>.</li>
+    <li>Confirme que el movimiento de asignación (usuario, empresa, serial, direcciones MAC Ethernet/Wi-Fi y fecha) quede registrado en el archivo maestro <strong>Componentes de Kaizen Holdings</strong>. Si requiere reportar el inventario actualizado, puede descargarlo en cualquier momento con <strong>Exportar Excel (<code>.xlsx</code>)</strong> desde <em>Actas IT → Inventario</em>.</li>
+    <li>Continúe en el procedimiento <strong>4.2 Procedimiento de Registro en el Sistema Biométrico</strong>.</li>
+  </ol>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/05a_preview_ingreso_entrega_encabezado.png" alt="Vista previa del Acta de Entrega — Encabezado y tabla de equipos" loading="eager">
+    <figcaption>Figura 11: <strong>Página 2 · Acta de Entrega de Equipos</strong> generada en Actas IT con código correlativo, datos del colaborador y tabla de hardware.</figcaption>
+  </figure>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/05b_preview_ingreso_entrega_firmas.png" alt="Vista previa del Acta de Entrega — Cláusula y firmas" loading="eager">
+    <figcaption>Figura 12: Bloque de observaciones, cláusula de responsabilidad y recuadros de firma (<code>Recibe</code> / <code>Entrega TI</code>) del Acta de Entrega.</figcaption>
+  </figure>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/12_historial_vista.png" alt="Historial inmutable de actas emitidas en Actas IT" loading="eager">
+    <figcaption>Figura 13: Módulo <strong>Historial de Actas Emitidas</strong> con búsqueda, filtros, re-descarga de PDF, exportación a Excel y anulación auditable.</figcaption>
+  </figure>
+
+  <h3 id="sec-4-2">4.2. Procedimiento de registro en el sistema biométrico</h3>
+  <h4>4.2.1. Objetivo</h4>
+  <p>Cargar el perfil del colaborador en la plataforma biométrica correspondiente a su sede para el control de acceso físico y asistencia.</p>
+
+  <h4>4.2.2. Alcance</h4>
+  <p>Aplica al Analista de IT. Inicia con la entrega del equipo (procedimiento 4.1) y finaliza con el registro activo, enrolado y sincronizado del colaborador.</p>
+
+  <h4>4.2.3. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li>Identifique la sede donde laborará el colaborador y acceda a la plataforma biométrica correspondiente:
+      <table class="data-tbl">
+        <thead>
+          <tr>
+            <th style="width:42%;">Sede / Ubicación</th>
+            <th>Acceso al biométrico</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Oficina Caracas Campus / Vigía</strong></td>
+            <td><code>http://192.168.1.107</code></td>
+          </tr>
+          <tr>
+            <td><strong>Planta Vigía, Socado Trinidad, Socado Mercedes</strong></td>
+            <td><code>http://192.168.1.34:8000/login/?next=/</code></td>
+          </tr>
+          <tr>
+            <td><strong>Socado El Rosal, CDP</strong></td>
+            <td><code>https://isa.hik-connect.com/views/login/index.html#/main/overview</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </li>
+    <li>Cree el perfil del colaborador usando como <strong>ID su número de cédula</strong> (<strong>solo dígitos</strong>, sin puntos, guiones ni prefijos).</li>
+    <li>Coordine el enrolamiento en el primer día laboral y efectúe una <strong>marcación de prueba</strong> para confirmar que el registro quede activo y sincronizado en la plataforma biométrica de su sede.</li>
+    <li>Verifique que el perfil del colaborador figure activo en la plataforma de la sede correspondiente, con el ID (número de cédula), nombre y apellido correctos. Si la marcación de prueba falla, corrija el registro y repita la prueba.</li>
+    <li>Informe a Captación y Desarrollo (RRHH) y al supervisor directo que el colaborador quedó registrado en el sistema biométrico. Con ello concluye el proceso de aprovisionamiento del nuevo ingreso.</li>
+  </ol>
+
+  <!-- ====================================================================== -->
+  <!-- SECCIÓN 5 -->
+  <!-- ====================================================================== -->
+  <h2 id="sec-5">5. Cierre del proceso y administración en Actas IT</h2>
+
+  <h3 id="sec-5-1">5.1. Verificación final del aprovisionamiento</h3>
+  <h4>5.1.1. Objetivo</h4>
+  <p>Confirmar que todos los procedimientos del manual fueron ejecutados y documentados antes de dar por concluido el ingreso o la reasignación.</p>
+
+  <h4>5.1.2. Alcance</h4>
+  <p>Aplica al Analista de IT. Inicia al finalizar el registro biométrico (procedimiento 4.2) y finaliza con la verificación integral y notificación de cierre.</p>
+
+  <h4>5.1.3. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li>Confirme que se cumplieron todos los puntos aplicables del siguiente checklist:
+      <div class="checklist-box">
+        <ul>
+          <li>Usuario creado y licenciado en <strong>Microsoft 365</strong>, con información de perfil completa y grupos/listas de distribución obligatorios (si aplica correo corporativo).</li>
+          <li>Colaborador registrado en <strong>Actas IT</strong> y <strong>Hoja de Bienvenida PDF</strong> emitida y entregada (si aplica).</li>
+          <li>Equipo preparado, con <strong>BitLocker activo</strong> (clave respaldada en SharePoint), antivirus <strong>SentinelOne</strong> reportando en consola, <strong>Kaizen Hub</strong> instalado y control de calidad aprobado.</li>
+          <li><strong>Acta de Entrega (<code>ING-AAAA-XXXX</code>)</strong> emitida en <strong>Actas IT</strong>, firmada por colaborador y TI, y resguardada en SharePoint.</li>
+          <li>Inventario actualizado automáticamente en <strong>Actas IT</strong> y direcciones MAC registradas en el archivo <strong>Componentes de Kaizen Holdings</strong>.</li>
+          <li>Colaborador registrado, enrolado y validado con marcación de prueba en el <strong>sistema biométrico</strong> de su sede.</li>
+        </ul>
+      </div>
+    </li>
+    <li>Si algún punto está pendiente, regrese al procedimiento correspondiente y complételo antes de cerrar el proceso.</li>
+    <li>Notifique el cierre a <strong>Captación y Desarrollo (RRHH)</strong> por correo, en respuesta a la notificación de nuevo ingreso.</li>
+    <li>Fin del procedimiento.</li>
+  </ol>
+
+  <h3 id="sec-5-2">5.2. Administración de parámetros en Actas IT (Configuración y Controles Poka-Yoke)</h3>
+  <p>Antes o durante los ingresos, el Analista de IT puede mantener actualizados los activos corporativos desde el módulo <strong>Configuración</strong> de Actas IT:</p>
+  <ul>
+    <li><strong>Empresas y Logos</strong> (Figura 14): gestionar razón social, dominio de correo, variantes de logo (Horizontal/Vertical), QR Wi-Fi y la marca <em>Paraguas solo de inventario</em>.</li>
+    <li><strong>Sedes, Responsables TI, QRs Globales y Catálogos</strong> (Figuras 15 y 16): administrar ubicaciones, firmantes predeterminados, QRs de Microsoft Authenticator (Android/iOS), pie de página y listas desplegables del formulario.</li>
+    <li><strong>Anulación auditable por error de emisión:</strong> si un acta de ingreso fue emitida con un error, <strong>nunca se elimina</strong>; desde <em>Historial → Anular</em> se anula indicando motivo (mín. 10 caracteres) y código exacto, lo que libera automáticamente los equipos asignados de vuelta a estado <code>Disponible</code>.</li>
+  </ul>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/22_config_empresas.png" alt="Configuración de Empresas, Logos y QR Wi-Fi en Actas IT" loading="eager">
+    <figcaption>Figura 14: Módulo <strong>Configuración → Empresas y Logos</strong> para gestionar logotipos, dominios de correo y códigos QR de Wi-Fi por empresa.</figcaption>
+  </figure>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/26_config_qrs_globales.png" alt="Configuración de QRs Globales de Microsoft Authenticator" loading="eager">
+    <figcaption>Figura 15: Módulo <strong>Configuración → QRs Globales</strong> para actualizar los códigos QR de Microsoft Authenticator (Android/iOS) y el pie de página de los documentos.</figcaption>
+  </figure>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/24_config_sedes.png" alt="Configuración de Sedes y Ubicaciones" loading="eager">
+    <figcaption>Figura 16: Módulo <strong>Configuración → Sedes</strong> para administrar ubicaciones globales o asociadas a cada empresa del holding.</figcaption>
+  </figure>
+
+  <div class="callout callout-ok">
+    <strong>Referencia cruzada:</strong> Para procesos de retiro, desvinculación, devolución parcial o recambio de equipos, consulte el documento complementario <strong>Manual de procedimientos para egresos y devolución de activos</strong> (<code>MANUAL_PROCEDIMIENTO_EGRESOS.pdf</code>).
+  </div>
+</div>
+
+</body>
+</html>

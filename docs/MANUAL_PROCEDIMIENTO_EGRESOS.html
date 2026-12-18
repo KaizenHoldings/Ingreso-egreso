@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manual de Procedimientos para Egresos y Devolución de Activos — Kaizen Holdings IT</title>
+<style>
+  :root {
+    --navy: #0f314c;
+    --rose: #be123c;
+    --rose-soft: #fff1f2;
+    --blue: #0284c7;
+    --primary: #1d4ed8;
+    --primary-soft: #eff6ff;
+    --amber-bg: #fffbeb;
+    --amber-border: #f59e0b;
+    --amber-text: #92400e;
+    --green-bg: #f0fdf4;
+    --green-border: #16a34a;
+    --text: #1e293b;
+    --muted: #475569;
+    --border: #cbd5e1;
+    --border-soft: #e2e8f0;
+    --bg: #f8fafc;
+  }
+
+  * { box-sizing: border-box; }
+
+  @page {
+    size: Letter portrait;
+    margin: 18mm 16mm 22mm 16mm;
+    @bottom-left {
+      content: "Elaboración: 17-12-2026  |  Rev. 02  |  Últ. Rev.: 17-12-2026";
+      font-family: 'Segoe UI', Arial, sans-serif;
+      font-size: 8pt;
+      color: #475569;
+      border-top: 1px solid #cbd5e1;
+      padding-top: 6px;
+      width: 100%;
+    }
+    @bottom-right {
+      content: "Página " counter(page) " de " counter(pages);
+      font-family: 'Segoe UI', Arial, sans-serif;
+      font-size: 8pt;
+      font-weight: 600;
+      color: #0f314c;
+      border-top: 1px solid #cbd5e1;
+      padding-top: 6px;
+    }
+  }
+
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    font-size: 10pt;
+    line-height: 1.55;
+  }
+
+  .doc-container {
+    max-width: 900px;
+    margin: 24px auto;
+    background: #ffffff;
+    border: 1px solid var(--border-soft);
+    border-radius: 12px;
+    padding: 34px 40px;
+    box-shadow: 0 8px 28px rgba(15, 49, 76, 0.06);
+  }
+
+  .doc-eyebrow {
+    font-size: 9pt;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--rose);
+    text-transform: uppercase;
+    margin: 0 0 6px;
+  }
+
+  h1.doc-title {
+    font-size: 20.5pt;
+    font-weight: 800;
+    color: var(--navy);
+    margin: 0 0 16px;
+    line-height: 1.18;
+  }
+
+  .control-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0 0 22px;
+    font-size: 9.2pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .control-table th.control-head {
+    background: var(--navy);
+    color: #ffffff;
+    text-align: left;
+    padding: 8px 12px;
+    font-size: 9.2pt;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border: 1px solid var(--navy);
+  }
+  .control-table td {
+    border: 1px solid var(--border);
+    padding: 7px 11px;
+    vertical-align: top;
+  }
+  .control-table td.lbl {
+    background: #f8fafc;
+    font-weight: 700;
+    color: var(--navy);
+    width: 19%;
+  }
+
+  .toc-box {
+    background: #f8fafc;
+    border: 1px solid var(--border-soft);
+    border-left: 4px solid var(--rose);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 0 0 22px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .toc-title {
+    font-size: 9pt;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--navy);
+    margin: 0 0 8px;
+  }
+  .toc-cols {
+    column-count: 2;
+    column-gap: 20px;
+    font-size: 8.6pt;
+    line-height: 1.48;
+  }
+  .toc-cols a {
+    display: block;
+    color: var(--text);
+    text-decoration: none;
+    padding: 1.5px 0;
+  }
+  .toc-cols a.toc-l1 {
+    font-weight: 700;
+    color: var(--navy);
+    margin-top: 4px;
+  }
+  .toc-cols a.toc-l2 {
+    padding-left: 12px;
+    color: var(--muted);
+  }
+
+  h2 {
+    font-size: 14pt;
+    font-weight: 800;
+    color: var(--navy);
+    margin: 26px 0 10px;
+    padding-bottom: 5px;
+    border-bottom: 2px solid var(--rose);
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  h3 {
+    font-size: 11.8pt;
+    font-weight: 700;
+    color: var(--navy);
+    margin: 18px 0 8px;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  h4 {
+    font-size: 10.2pt;
+    font-weight: 700;
+    color: var(--rose);
+    margin: 12px 0 5px;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  p {
+    margin: 0 0 8px;
+    text-align: left;
+  }
+
+  .role-line {
+    font-size: 9.5pt;
+    margin: 0 0 8px;
+    color: var(--navy);
+  }
+
+  ol, ul {
+    margin: 4px 0 10px;
+    padding-left: 22px;
+  }
+  li {
+    margin-bottom: 5px;
+  }
+  li > ul {
+    margin-top: 4px;
+    margin-bottom: 4px;
+  }
+
+  code {
+    background: #f1f5f9;
+    color: #0f172a;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.9em;
+    font-family: Consolas, 'Courier New', monospace;
+  }
+
+  .callout {
+    background: var(--primary-soft);
+    border: 1px solid #bfdbfe;
+    border-left: 4px solid var(--primary);
+    border-radius: 7px;
+    padding: 10px 14px;
+    margin: 12px 0 14px;
+    font-size: 9.2pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .callout-warn {
+    background: var(--amber-bg);
+    border: 1px solid #fde68a;
+    border-left: 4px solid var(--amber-border);
+    color: var(--amber-text);
+  }
+  .callout-danger {
+    background: var(--rose-soft);
+    border: 1px solid #fecdd3;
+    border-left: 4px solid var(--rose);
+    color: #881337;
+  }
+  .callout-ok {
+    background: var(--green-bg);
+    border: 1px solid #bbf7d0;
+    border-left: 4px solid var(--green-border);
+    color: #166534;
+  }
+
+  table.data-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0 14px;
+    font-size: 9pt;
+  }
+  table.data-tbl thead {
+    display: table-header-group;
+  }
+  table.data-tbl th {
+    background: #f1f5f9;
+    color: var(--navy);
+    font-weight: 700;
+    text-align: left;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+  }
+  table.data-tbl td {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+  table.data-tbl tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  table.data-tbl tbody tr:nth-child(even) td {
+    background: #fafcff;
+  }
+
+  .shot-figure {
+    margin: 12px 0 16px;
+    padding: 8px 10px;
+    background: #f8fafc;
+    border: 1px solid var(--border-soft);
+    border-radius: 9px;
+    text-align: center;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .shot-figure img {
+    max-width: 100%;
+    max-height: 112mm;
+    width: auto;
+    height: auto;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    display: block;
+    margin: 0 auto;
+  }
+  .shot-figure figcaption {
+    margin-top: 6px;
+    font-size: 8.3pt;
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .checklist-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 10px 0 14px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .checklist-box ul {
+    list-style: none;
+    padding-left: 0;
+    margin: 0;
+  }
+  .checklist-box li {
+    padding-left: 20px;
+    position: relative;
+    margin-bottom: 6px;
+  }
+  .checklist-box li::before {
+    content: "☐";
+    position: absolute;
+    left: 0;
+    color: var(--rose);
+    font-weight: 700;
+  }
+
+  .web-toolbar {
+    max-width: 900px;
+    margin: 16px auto 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 4px;
+  }
+  .btn-print {
+    background: var(--navy);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-weight: 600;
+    font-size: 0.88rem;
+    cursor: pointer;
+  }
+
+  @media print {
+    * {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    body { background: #ffffff; }
+    .web-toolbar { display: none !important; }
+    .doc-container {
+      max-width: none;
+      margin: 0;
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="web-toolbar">
+  <span style="font-size:0.85rem;color:#475569;font-weight:600;">Kaizen Holdings IT · Manual de Procedimientos de Egresos y Devolución de Activos (Rev. 02)</span>
+  <button class="btn-print" onclick="window.print()">Imprimir / Guardar PDF</button>
+</div>
+
+<div class="doc-container">
+  <p class="doc-eyebrow">KAIZEN HOLDINGS · TECNOLOGÍA DE LA INFORMACIÓN</p>
+  <h1 class="doc-title">Manual de procedimientos para egresos y devolución de activos</h1>
+
+  <table class="control-table">
+    <thead>
+      <tr>
+        <th colspan="4" class="control-head">FICHA DE CONTROL DEL PROCEDIMIENTO</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="lbl">Área Responsable</td>
+        <td style="width:31%;">Tecnología de la Información (IT)</td>
+        <td class="lbl">Alcance</td>
+        <td style="width:31%;">Las empresas pertenecientes al holding.</td>
+      </tr>
+      <tr>
+        <td class="lbl">Disparador</td>
+        <td>Correo oficial de notificación de egreso o solicitud de devolución/recambio</td>
+        <td class="lbl">Aplica a</td>
+        <td>Todo personal saliente (egreso definitivo) o activo en devolución/recambio de equipos</td>
+      </tr>
+      <tr>
+        <td class="lbl">Herramientas clave</td>
+        <td>Microsoft 365, Aplicativo <strong>Actas IT</strong>, SharePoint, SentinelOne, BitLocker y Biométricos</td>
+        <td class="lbl">Versión / Fecha</td>
+        <td>Revisión 02 · 17-12-2026</td>
+      </tr>
+      <tr>
+        <td class="lbl">Objetivo</td>
+        <td colspan="3">Garantizar la revocación oportuna y segura de accesos corporativos y biométricos, el respaldo controlado de información, la recepción física documentada del hardware y la trazabilidad completa en el inventario mediante el aplicativo Actas IT.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="toc-box">
+    <div class="toc-title">Contenido del Manual de Egresos</div>
+    <div class="toc-cols">
+      <a class="toc-l1" href="#sec-1">1. Recepción y validación previa del egreso</a>
+      <a class="toc-l2" href="#sec-1-1">1.1 Validación de notificación y consulta de custodia en Actas IT</a>
+      <a class="toc-l1" href="#sec-2">2. Revocación de accesos, cuentas y biométricos</a>
+      <a class="toc-l2" href="#sec-2-1">2.1 Bloqueo, respaldo y liberación de licencia en Microsoft 365</a>
+      <a class="toc-l2" href="#sec-2-2">2.2 Desactivación en el sistema biométrico por sede</a>
+      <a class="toc-l1" href="#sec-3">3. Recepción física y emisión de actas en Actas IT</a>
+      <a class="toc-l2" href="#sec-3-1">3.1 Inspección técnica y verificación de seguridad del hardware</a>
+      <a class="toc-l2" href="#sec-3-2">3.2 Emisión de Acta de Egreso Definitivo en Actas IT</a>
+      <a class="toc-l2" href="#sec-3-3">3.3 Egreso de colaborador sin equipos (Egreso Rápido o Baja)</a>
+      <a class="toc-l2" href="#sec-3-4">3.4 Devolución parcial, Cambio/Reemplazo y Modo Excepcional</a>
+      <a class="toc-l1" href="#sec-4">4. Trazabilidad, saneamiento e historial</a>
+      <a class="toc-l2" href="#sec-4-1">4.1 Auditoría de custodia, historial y preparación para reasignación</a>
+      <a class="toc-l1" href="#sec-5">5. Cierre del proceso y anexo técnico</a>
+      <a class="toc-l2" href="#sec-5-1">5.1 Verificación final y notificación de cierre</a>
+      <a class="toc-l2" href="#sec-5-2">5.2 Transiciones de estado del hardware y controles Poka-Yoke</a>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- SECCIÓN 1 -->
+  <!-- ====================================================================== -->
+  <h2 id="sec-1">1. Recepción y validación previa del egreso</h2>
+
+  <h3 id="sec-1-1">1.1. Procedimiento de recepción y validación previa de la notificación de egreso</h3>
+  <h4>1.1.1. Objetivo</h4>
+  <p>Validar la información oficial de desvinculación y auditar previamente los activos asignados, licencias y accesos del colaborador saliente antes de ejecutar el corte de cuentas y la recepción de equipos.</p>
+
+  <h4>1.1.2. Alcance</h4>
+  <p>Aplica al Analista de IT en coordinación con Captación y Desarrollo (RRHH) y el supervisor directo del colaborador saliente. Inicia al recibir la notificación oficial de egreso y finaliza con la lista verificada de cuentas, accesos y equipos en custodia en <strong>Actas IT</strong>, derivando al procedimiento 2.1.</p>
+
+  <h4>1.1.3. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li>Reciba el correo oficial de notificación de egreso emitido por Captación y Desarrollo (RRHH) —o solicitud urgente de bloqueo autorizada por Gerencia/RRHH.</li>
+    <li>Verifique que el correo contenga los datos obligatorios: <strong>empresa, nombre y apellido completo, cédula de identidad, cargo, supervisor directo, sede/ubicación, fecha y hora efectiva de salida, motivo de egreso</strong> e instrucción sobre el <strong>respaldo o traspaso de información</strong>.</li>
+    <li>Ingrese al aplicativo <strong>Actas IT → Inventario → Colaboradores</strong> (Figura 1), ubique al colaborador y consulte su botón <strong><code>Traza</code></strong> (Figura 2) para confirmar:
+      <ul>
+        <li>Todos los equipos activos actualmente en custodia (Tipo, Marca, Modelo, Serial y código del Acta de Ingreso original).</li>
+        <li>Accesorios registrados en las observaciones de entrega (cargador, mouse, bolso, adaptadores).</li>
+        <li>Si posee correo corporativo asignado o si se trata de un colaborador <strong>sin equipos y/o sin correo</strong>.</li>
+      </ul>
+    </li>
+    <li>Coordine con RRHH y el supervisor directo la ventana exacta de revocación de accesos y la entrega presencial (o logística de retorno) de los activos tecnológicos.</li>
+    <li>Continúe en el procedimiento <strong>2.1 Bloqueo, Respaldo y Revocación en Microsoft 365</strong> (si posee correo) o directamente en <strong>2.2 Desactivación Biométrica</strong>.</li>
+  </ol>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/17_inventario_colaboradores.png" alt="Inventario de Colaboradores en Actas IT" loading="eager">
+    <figcaption>Figura 1: Módulo <strong>Inventario → Colaboradores</strong> mostrando los activos en custodia por persona y los accesos directos <code>Traza</code>, <code>Cambio</code> y <code>Egreso</code>.</figcaption>
+  </figure>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/18_modal_traza_colaborador.png" alt="Traza de activos del colaborador en Actas IT" loading="eager">
+    <figcaption>Figura 2: Modal <strong>Traza de activos del colaborador</strong> para verificar equipos vigentes, actas de entrega previas y observaciones de accesorios antes del egreso.</figcaption>
+  </figure>
+
+  <!-- ====================================================================== -->
+  <!-- SECCIÓN 2 -->
+  <!-- ====================================================================== -->
+  <h2 id="sec-2">2. Revocación de accesos, cuentas corporativas y biométricos</h2>
+
+  <h3 id="sec-2-1">2.1. Procedimiento de bloqueo, respaldo y revocación en Microsoft 365</h3>
+  <h4>2.1.1. Objetivo</h4>
+  <p>Asegurar la protección inmediata de la información corporativa mediante el bloqueo oportuno de la cuenta en Microsoft 365, el respaldo autorizado de datos y la liberación controlada de licencias.</p>
+
+  <h4>2.1.2. Alcance</h4>
+  <p>Aplica al Analista de IT cuando el colaborador posee cuenta en Microsoft 365 y/o acceso a aplicativos del holding. Inicia en la fecha/hora indicada por RRHH y finaliza con los accesos revocados y la licencia gestionada, derivando al procedimiento 2.2.</p>
+
+  <h4>2.1.3. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li>Ingrese al <strong>Centro de Administración de Microsoft 365</strong>: <code>https://admin.microsoft.com</code> → <strong>Usuarios &gt; Usuarios activos</strong> y seleccione al colaborador saliente.</li>
+    <li><strong>Bloquee el inicio de sesión inmediatamente</strong> y ejecute <strong>Cerrar todas las sesiones</strong> (revoca tokens activos en Outlook web/escritorio, Teams, OneDrive y dispositivos móviles).</li>
+    <li>Restablezca la contraseña de la cuenta y retire los métodos de autenticación MFA asociados al teléfono del ex-colaborador si corresponde.</li>
+    <li><strong>Revocación de permisos y aplicativos:</strong>
+      <ul>
+        <li>Retire al usuario de grupos de seguridad, equipos de Teams, buzones compartidos y listas de distribución corporativas.</li>
+        <li>Revoque accesos en sistemas especializados asignados al cargo (<em>Profit 2k8/2k12</em>, <em>Adobe Creative Cloud</em>, <em>Power BI</em>, <em>Microsoft Project</em>, VPN, red Wi-Fi corporativa y otros sistemas autorizados).</li>
+      </ul>
+    </li>
+    <li><strong>Respaldo y continuidad operativa:</strong> conforme a la autorización de RRHH/supervisor, configure la conversión del buzón a <strong>buzón compartido</strong> (o realice el respaldo de correo y archivos de OneDrive/equipo local) y otorgue acceso temporal al supervisor directo si fue solicitado.</li>
+    <li><strong>Liberación de licencia:</strong> una vez asegurado el respaldo o la conversión del buzón, desasigne la licencia de Microsoft 365 para que quede disponible en el pool de la empresa correspondiente.</li>
+    <li>Continúe en el procedimiento <strong>2.2 Procedimiento de Desactivación en el Sistema Biométrico</strong>.</li>
+  </ol>
+
+  <h3 id="sec-2-2">2.2. Procedimiento de desactivación en el sistema biométrico</h3>
+  <h4>2.2.1. Objetivo</h4>
+  <p>Revocar el acceso físico y el registro de marcación del colaborador egresado en la plataforma biométrica correspondiente a su sede.</p>
+
+  <h4>2.2.2. Alcance</h4>
+  <p>Aplica al Analista de IT. Inicia tras la notificación de egreso y finaliza con la baja confirmada en el biométrico de la sede, derivando al procedimiento 3.1.</p>
+
+  <h4>2.2.3. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li>Identifique la sede donde laboraba el colaborador y acceda a la plataforma biométrica correspondiente:
+      <table class="data-tbl">
+        <thead>
+          <tr>
+            <th style="width:42%;">Sede / Ubicación</th>
+            <th>Acceso al biométrico</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Oficina Caracas Campus / Vigía</strong></td>
+            <td><code>http://192.168.1.107</code></td>
+          </tr>
+          <tr>
+            <td><strong>Planta Vigía, Socado Trinidad, Socado Mercedes</strong></td>
+            <td><code>http://192.168.1.34:8000/login/?next=/</code></td>
+          </tr>
+          <tr>
+            <td><strong>Socado El Rosal, CDP</strong></td>
+            <td><code>https://isa.hik-connect.com/views/login/index.html#/main/overview</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </li>
+    <li>Localice el perfil del colaborador buscando por su <strong>ID (número de cédula, solo dígitos)</strong> o por nombre y apellido.</li>
+    <li>Desactive o elimine los permisos de acceso y sincronice la terminal biométrica de la sede para confirmar que el usuario quede inactivo a partir de su fecha de salida.</li>
+    <li>Continúe en el procedimiento <strong>3.1 Inspección Técnica del Hardware</strong> (si posee equipos) o en <strong>3.3 Egreso de Colaborador sin Equipos</strong>.</li>
+  </ol>
+
+  <!-- ====================================================================== -->
+  <!-- SECCIÓN 3 -->
+  <!-- ====================================================================== -->
+  <h2 id="sec-3">3. Recepción física y emisión de actas en Actas IT</h2>
+
+  <h3 id="sec-3-1">3.1. Procedimiento de inspección técnica y verificación de seguridad del hardware</h3>
+  <h4>3.1.1. Objetivo</h4>
+  <p>Verificar el estado físico, operativo y de seguridad de cada equipo y periférico devuelto antes de formalizar el Acta de Egreso, documentando cualquier daño, faltante o novedad.</p>
+
+  <h4>3.1.2. Alcance</h4>
+  <p>Aplica al Analista de IT en presencia del colaborador saliente (o representante designado). Inicia con la recepción física de los activos y finaliza con la clasificación de su condición para registro en <strong>Actas IT</strong>.</p>
+
+  <h4>3.1.3. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li>Coteje físicamente <strong>Tipo, Marca, Modelo y Serial</strong> de cada equipo recibido contra los datos registrados en <strong>Actas IT</strong>.</li>
+    <li>Verifique la entrega de todos los periféricos y accesorios (cargador original, cable de poder, mouse, teclado, bolso, adaptadores).</li>
+    <li>Inspeccione el estado físico y funcional: encendido, pantalla, teclado, bisagras, puertos, carcasa, batería y carga.</li>
+    <li>Verifique la seguridad del activo antes de retirarlo de producción:
+      <ul>
+        <li>Confirme que la clave de recuperación de <strong>BitLocker</strong> del serial correspondiente esté respaldada y legible en <strong>SharePoint</strong>.</li>
+        <li>Confirme que el agente <strong>SentinelOne</strong> continúe operativo y que el respaldo de archivos locales del usuario (si fue instruido por RRHH/supervisor) se haya completado antes de limpiar el equipo.</li>
+      </ul>
+    </li>
+    <li>Determine la <strong>condición de devolución</strong> de cada activo (<code>Buen estado</code>, <code>Con detalles de uso</code>, <code>Dañado</code> o <code>No devuelto</code>) y continúe al procedimiento <strong>3.2</strong>.</li>
+  </ol>
+
+  <h3 id="sec-3-2">3.2. Procedimiento de emisión de Acta de Egreso Definitivo en Actas IT</h3>
+  <h4>3.2.1. Objetivo</h4>
+  <p>Documentar formalmente el retiro definitivo del colaborador, la baja de accesos y la devolución de equipos mediante un <strong>Acta de Egreso</strong> emitida desde <strong>Actas IT</strong>, actualizando automáticamente el inventario en MySQL.</p>
+
+  <h4>3.2.2. Alcance</h4>
+  <p>Aplica al Analista de IT. Inicia tras la inspección del hardware (procedimiento 3.1) y finaliza con el acta emitida (`EGR-AAAA-XXXX`), firmada, resguardada en SharePoint y el colaborador marcado como <code>Egresado</code>.</p>
+
+  <h4>3.2.3. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li>Abra <strong>Actas IT</strong> y cambie a la pestaña <strong><code>Acta de Egreso</code></strong> (acento rojo/vino) —o pulse directamente el botón rojo <strong><code>Egreso</code></strong> desde <em>Inventario → Colaboradores</em>. <em>(Si tenía datos sin guardar en Ingreso, el modal Poka-Yoke solicitará confirmación antes de cambiar de modo — Figura 3).</em></li>
+  </ol>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/06_modal_poka_yoke_cambio_modo.png" alt="Modal Poka-Yoke al cambiar entre Ingreso y Egreso" loading="eager">
+    <figcaption>Figura 3: Modal de protección Poka-Yoke que evita perder datos sin guardar al alternar entre Acta de Ingreso y Acta de Egreso.</figcaption>
+  </figure>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/07_egreso_inicial.png" alt="Pantalla inicial de Acta de Egreso en Actas IT" loading="eager">
+    <figcaption>Figura 4: Pantalla inicial de <strong>Acta de Egreso</strong> con selector <code>Egreso definitivo</code> vs. <code>Devolución / Cambio (sigue activo)</code> y buscador de colaboradores activos.</figcaption>
+  </figure>
+
+  <ol start="2">
+    <li>Verifique que esté seleccionado <strong><code>Egreso definitivo</code></strong> (Figura 4). Busque al colaborador activo en el buscador superior (renderizado en portal amplio sin recortes) o pulse <strong><code>Ver activos</code></strong> y selecciónelo.</li>
+    <li>Al cargarlo (Figuras 5 y 6), el sistema bloquea su identidad (<code>Identidad verificada desde BD</code>), carga su empresa, sede, supervisor, correo corporativo y <strong>todos los equipos actualmente en custodia</strong>.</li>
+  </ol>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/08a_egreso_colab_cargado.png" alt="Colaborador cargado en Acta de Egreso" loading="eager">
+    <figcaption>Figura 5: Banner de confirmación al cargar un colaborador activo junto con sus equipos en custodia.</figcaption>
+  </figure>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/08b_egreso_identidad_motivo.png" alt="Datos de identidad protegidos y Motivo de egreso" loading="eager">
+    <figcaption>Figura 6: Sección <strong>02. Datos del Colaborador</strong> con identidad verificada desde BD y selector de <strong>Motivo de egreso</strong>.</figcaption>
+  </figure>
+
+  <ol start="4">
+    <li>Seleccione el <strong>Motivo de egreso</strong> (<code>Retiro voluntario</code>, <code>Finalización de contrato</code>, <code>Cambio de cargo / área</code>, <code>Desvinculación</code>, <code>Préstamo finalizado</code> u <code>Otro</code> —si elige <code>Otro</code>, especifíquelo en el campo obligatorio). Verifique que la <strong>Fecha del acta</strong> no sea anterior a la fecha de entrega del equipo.</li>
+    <li><strong>Sección <code>03</code> — Baja y Revocación de Accesos</strong> (Figura 7): mantenga activo <strong>Incluir revocación de accesos</strong>, confirme el correo corporativo (puede quedar vacío si el colaborador nunca tuvo correo) y marque <strong>Confirmar revocación de credenciales corporativas y acceso Wi-Fi</strong> una vez ejecutado el procedimiento 2.1.</li>
+    <li><strong>Sección <code>04</code> — Equipos Devueltos (Hardware)</strong> (Figura 7): para cada activo bloqueado (<code>#1 🔒</code>, <code>#2 🔒</code>), seleccione la <strong>Condición</strong> física constatada durante la inspección:
+      <ul>
+        <li><code>Buen estado</code> → vuelve a <strong><code>Disponible</code></strong> sin incidencias.</li>
+        <li><code>Con detalles de uso</code> → vuelve a <strong><code>Disponible</code></strong> sumando +1 incidencia en su <em>Traza</em>.</li>
+        <li><code>Dañado</code> → pasa automáticamente a <strong><code>En reparación</code></strong> sumando +1 incidencia.</li>
+        <li><code>No devuelto</code> → pasa automáticamente a <strong><code>Baja / No devuelto</code></strong> sumando +1 incidencia.</li>
+      </ul>
+    </li>
+  </ol>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/08c_egreso_baja_accesos_equipos.png" alt="Secciones 03 Baja de Accesos y 04 Equipos Devueltos" loading="eager">
+    <figcaption>Figura 7: Secciones <strong>03. Baja y Revocación de Accesos</strong> y <strong>04. Equipos Devueltos (Hardware)</strong> con selector de condición física.</figcaption>
+  </figure>
+
+  <div class="callout callout-danger">
+    <strong>Controles Poka-Yoke obligatorios en Egreso:</strong>
+    <ul style="margin:4px 0 0;padding-left:18px;">
+      <li><strong>Incidencias físicas o no devolución:</strong> si al menos un activo tiene condición distinta a <code>Buen estado</code>, la fila se marca en rojo y el campo <strong>Observaciones de incidencia <code>*</code></strong> se vuelve <strong>obligatorio (mínimo 10 caracteres)</strong> detallando el daño, faltante o novedad (Figura 8).</li>
+      <li><strong>Equipos pendientes sin devolver:</strong> si excluye un activo en modo <em>Egreso definitivo</em>, el sistema muestra una advertencia antes de guardar indicando los equipos que quedarían sin devolución.</li>
+    </ul>
+  </div>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/09_egreso_incidencia_pokayoke.png" alt="Control Poka-Yoke de Observaciones de incidencia" loading="eager">
+    <figcaption>Figura 8: Al seleccionar <code>Dañado</code>, <code>Con detalles de uso</code> o <code>No devuelto</code>, Actas IT resalta la fila y exige describir la novedad en <strong>Observaciones de incidencia</strong> (mín. 10 caracteres).</figcaption>
+  </figure>
+
+  <ol start="7">
+    <li>Pulse <strong>Vista Previa</strong> (Figura 9) y valide todos los datos del documento (<code>Acta de Egreso y Devolución de Activos</code>).</li>
+    <li>Pulse <strong>Guardar y Descargar PDF</strong>. El sistema genera el código correlativo <code>EGR-AAAA-XXXX</code>, cierra las asignaciones activas, actualiza automáticamente el estado del hardware en inventario, marca al colaborador como <strong><code>Egresado</code></strong> en MySQL y descarga el PDF.</li>
+    <li>Recabe la firma del colaborador saliente (<em>Entrega (Colaborador)</em>) y del analista TI (<em>Recibe TI</em>), resguarde el soporte firmado en <strong>SharePoint</strong> y actualice el archivo maestro <strong>Componentes de Kaizen Holdings</strong>.</li>
+  </ol>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/10_preview_egreso.png" alt="Vista previa del Acta de Egreso y Devolución de Activos" loading="eager">
+    <figcaption>Figura 9: Vista Previa del <strong>Acta de Egreso y Devolución de Activos</strong> lista para firma y archivo.</figcaption>
+  </figure>
+
+  <h3 id="sec-3-3">3.3. Procedimiento de egreso de colaborador sin equipos (Egreso Rápido o Baja de Accesos)</h3>
+  <h4>3.3.1. Objetivo</h4>
+  <p>Registrar de forma ágil y sin trabas el egreso de colaboradores activos que tienen <strong>0 equipos en custodia</strong> (nunca tuvieron hardware asignado o ya lo devolvieron previamente).</p>
+
+  <h4>3.3.2. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li><strong>Desde Inventario → Colaboradores:</strong> pulse el botón rojo <strong><code>Egreso</code></strong> en la fila del colaborador sin equipos. El sistema abrirá automáticamente el modal <strong>Egreso rápido</strong> (Figura 10).
+      <ul>
+        <li><strong>Opción A — Egreso rápido sin PDF:</strong> confirme la <strong>Fecha de egreso <code>*</code></strong> y pulse <strong><code>Confirmar Egreso</code></strong>. El colaborador pasa de inmediato a estado <code>Egresado</code>.</li>
+        <li><strong>Opción B — Emitir constancia PDF de Baja de Accesos:</strong> pulse <strong><code>Emitir Acta PDF</code></strong> para abrir el generador con la sección de equipos desactivada automáticamente y emitir el acta <code>EGR-AAAA-XXXX</code>.</li>
+      </ul>
+    </li>
+    <li><strong>Desde Generar Acta → Acta de Egreso:</strong> al seleccionar un colaborador con 0 equipos, la sección 04 se apaga automáticamente y el banner superior ofrece el botón <strong><code>Egreso rápido (sin acta)</code></strong> junto con la opción de emitir el PDF de baja de accesos.</li>
+  </ol>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/21_modal_egreso_rapido.png" alt="Modal Egreso rápido para colaborador sin equipos" loading="eager">
+    <figcaption>Figura 10: Modal <strong>Egreso rápido</strong> para colaboradores con <code>0 equipos activos en custodia</code>, permitiendo marcar el egreso al instante o saltar a emitir Acta PDF.</figcaption>
+  </figure>
+
+  <h3 id="sec-3-4">3.4. Devolución parcial, Cambio/Reemplazo atómico y Modo Excepcional Manual</h3>
+  <ul>
+    <li><strong>Devolución parcial o recambio (colaborador sigue activo):</strong> en <em>Acta de Egreso</em>, seleccione <strong><code>Devolución / Cambio (sigue activo)</code></strong> (Figura 11). Se oculta la baja de accesos, el colaborador <strong>permanece en estado Activo</strong> y se emite un <em>Acta de Devolución / Recambio de Activos</em>. Tras guardar, el botón verde <strong><code>Entregar reemplazo</code></strong> lleva en 1 clic a <em>Acta de Ingreso</em> con el mismo colaborador precargado.</li>
+    <li><strong>Cambio / Reemplazo atómico en 1 paso:</strong> desde <em>Inventario → Colaboradores</em>, pulse el botón verde <strong><code>Cambio</code></strong> (Figura 12). Seleccione el equipo devuelto + su condición y el equipo nuevo (del stock disponible o recién registrado); Actas IT emite <strong>ambas actas oficiales (<code>EGR-...</code> y <code>ING-...</code>) en una sola transacción</strong> manteniendo activo al colaborador.</li>
+    <li><strong>Modo excepcional manual:</strong> si debe emitir un acta de egreso para un colaborador o equipo legado que nunca fue cargado en MySQL, active en <em>Acta de Egreso</em> el interruptor <strong><code>Modo excepcional: el colaborador no existe en BD (llenar manualmente)</code></strong>, complete los datos y guarde.</li>
+  </ul>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/11_egreso_devolucion_parcial.png" alt="Devolución parcial manteniendo al colaborador activo" loading="eager">
+    <figcaption>Figura 11: Modo <strong>Devolución / Cambio (sigue activo)</strong> para recibir activos de personal que continúa laborando sin dar de baja sus credenciales.</figcaption>
+  </figure>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/20_modal_cambio_reemplazo.png" alt="Modal Cambio o Reemplazo atómico de equipo" loading="eager">
+    <figcaption>Figura 12: Modal <strong>Cambio / Reemplazo de equipo</strong> desde Inventario → Colaboradores (emite devolución y nueva entrega en una única operación atómica).</figcaption>
+  </figure>
+
+  <!-- ====================================================================== -->
+  <!-- SECCIÓN 4 -->
+  <!-- ====================================================================== -->
+  <h2 id="sec-4">4. Trazabilidad, saneamiento de hardware e historial</h2>
+
+  <h3 id="sec-4-1">4.1. Auditoría de custodia, historial inmutable y saneamiento post-egreso</h3>
+  <h4>4.1.1. Objetivo</h4>
+  <p>Mantener íntegra la hoja de vida de cada equipo devuelto, asegurar la disponibilidad de auditoría de actas y preparar el hardware para reparación, baja o futura reasignación.</p>
+
+  <h4>4.1.2. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li><strong>Verificación de trazabilidad en Actas IT:</strong> en <em>Inventario → Equipos</em>, confirme que el activo muestre su nuevo estado (<code>Disponible</code>, <code>En reparación</code> o <code>Baja</code>) y valide su línea de tiempo en <strong><code>Traza</code></strong> (Figura 13). Si el equipo requiere mantenimiento, manténgalo en <code>En reparación</code> y documente el diagnóstico en <em>Editar equipo → Notas</em> (Figura 14).</li>
+    <li><strong>Consulta y auditoría en Historial:</strong> todas las actas de egreso (`EGR-AAAA-XXXX`) quedan registradas de forma inmutable en el módulo <strong>Historial</strong> (Figura 15) para consulta, re-descarga de PDF o exportación a Excel (<code>.xlsx</code>).
+      <ul>
+        <li><em>Anulación auditable:</em> por política de auditoría las actas nunca se eliminan; si hubo un error de emisión, utilice <strong><code>Anular</code></strong> indicando un motivo claro (mín. 10 caracteres) y escribiendo el código exacto del acta.</li>
+      </ul>
+    </li>
+    <li><strong>Saneamiento para futura reasignación:</strong> una vez confirmado el respaldo de datos del ex-colaborador y antes de entregar el equipo a otro usuario, ejecute íntegramente el <em>Procedimiento 3.1 (Preparación de equipo de computación reasignado)</em> del <strong>Manual de Procedimientos para Nuevos Ingresos</strong> (limpieza de sesiones y perfiles, verificación de BitLocker, SentinelOne, actualizaciones, hibernación y Kaizen Hub).</li>
+  </ol>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/14_modal_traza_equipo.png" alt="Traza completa del equipo tras devolución" loading="eager">
+    <figcaption>Figura 13: Modal <strong>Traza del equipo</strong> registrando fecha de devolución, código de Acta de Egreso, condición recibida, motivo e incidencias.</figcaption>
+  </figure>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/16_modal_editar_equipo_asignado.png" alt="Control Poka-Yoke en edición de equipos" loading="eager">
+    <figcaption>Figura 14: Protección Poka-Yoke en <strong>Editar equipo</strong> (impide cambiar manualmente el estado de un activo mientras siga asignado y protege el serial con historial).</figcaption>
+  </figure>
+
+  <figure class="shot-figure">
+    <img src="./screenshots/12_historial_vista.png" alt="Historial inmutable de actas y exportación a Excel" loading="eager">
+    <figcaption>Figura 15: Módulo <strong>Historial de Actas Emitidas</strong> con filtro por <code>Egresos</code>, visualización del snapshot inmutable, re-descarga PDF y exportación a Excel.</figcaption>
+  </figure>
+
+  <!-- ====================================================================== -->
+  <!-- SECCIÓN 5 -->
+  <!-- ====================================================================== -->
+  <h2 id="sec-5">5. Cierre del proceso y anexo técnico</h2>
+
+  <h3 id="sec-5-1">5.1. Verificación final del egreso</h3>
+  <h4>5.1.1. Objetivo</h4>
+  <p>Confirmar que todas las acciones de revocación de accesos, recepción de activos, actualización de inventario y resguardo documental fueron completadas antes de dar por cerrado el egreso.</p>
+
+  <h4>5.1.2. Desarrollo del procedimiento</h4>
+  <p class="role-line"><strong>Responsable/cargo:</strong> Analista de IT</p>
+  <ol>
+    <li>Confirme el cumplimiento de cada punto aplicable del siguiente checklist:
+      <div class="checklist-box">
+        <ul>
+          <li>Cuenta de <strong>Microsoft 365</strong> bloqueada, sesiones cerradas, grupos/listas revocados, respaldo autorizado entregado y licencia liberada o reasignada (si poseía correo).</li>
+          <li>Accesos a aplicativos especializados (Profit, Adobe, Power BI, VPN, Wi-Fi corporativo, etc.) revocados.</li>
+          <li>Perfil desactivado/retirado y sincronizado en la <strong>plataforma biométrica</strong> correspondiente a la sede.</li>
+          <li>Hardware y periféricos recibidos físicamente, inspeccionados y clasificados; clave <strong>BitLocker</strong> verificada en SharePoint.</li>
+          <li><strong>Acta de Egreso (<code>EGR-AAAA-XXXX</code>)</strong> emitida en <strong>Actas IT</strong> (o <em>Egreso rápido</em> registrado si no tenía equipos), firmada por colaborador y TI, y resguardada en SharePoint.</li>
+          <li>Colaborador confirmado en estado <strong><code>Egresado</code></strong> en <strong>Actas IT</strong>, estado del hardware actualizado en inventario y archivo <strong>Componentes de Kaizen Holdings</strong> al día.</li>
+        </ul>
+      </div>
+    </li>
+    <li>Si algún punto está pendiente o existe un activo <code>No devuelto</code> o <code>Dañado</code>, deje constancia explícita en las observaciones del acta y escale inmediatamente a RRHH y al supervisor directo.</li>
+    <li>Notifique el cierre a <strong>Captación y Desarrollo (RRHH)</strong> y al supervisor directo respondiendo al correo oficial de notificación de egreso.</li>
+    <li>Fin del procedimiento.</li>
+  </ol>
+
+  <h3 id="sec-5-2">5.2. Anexo técnico: transición automática de estados y controles Poka-Yoke</h3>
+  <table class="data-tbl">
+    <thead>
+      <tr>
+        <th>Condición registrada en Actas IT</th>
+        <th>Estado automático en Inventario</th>
+        <th>Efecto en Traza y Validación</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>Buen estado</code></td>
+        <td><strong><code>Disponible</code></strong></td>
+        <td>Sin incidencias; observaciones opcionales.</td>
+      </tr>
+      <tr>
+        <td><code>Con detalles de uso</code></td>
+        <td><strong><code>Disponible</code></strong></td>
+        <td>Suma <strong>+1 incidencia</strong>; exige Observaciones (mín. 10 caracteres).</td>
+      </tr>
+      <tr>
+        <td><code>Dañado</code></td>
+        <td><strong><code>En reparación</code></strong></td>
+        <td>Suma <strong>+1 incidencia</strong>; exige Observaciones (mín. 10 caracteres).</td>
+      </tr>
+      <tr>
+        <td><code>No devuelto</code></td>
+        <td><strong><code>Baja / No devuelto</code></strong></td>
+        <td>Suma <strong>+1 incidencia</strong>; exige Observaciones (mín. 10 caracteres).</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <table class="data-tbl">
+    <thead>
+      <tr>
+        <th style="width:26%;">Entidad en Actas IT</th>
+        <th>Regla de protección y auditoría Poka-Yoke</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Actas emitidas</strong></td>
+        <td>Nunca se eliminan físicamente (HTTP 405). Solo admiten <strong>Anulación auditable</strong> con motivo ≥ 10 caracteres y confirmación exacta del código.</td>
+      </tr>
+      <tr>
+        <td><strong>Colaboradores con equipos</strong></td>
+        <td>Bloqueados para cambio manual a <code>Egresado</code> en <em>Editar colaborador</em> y bloqueados para borrado; deben egresarse mediante <strong>Acta de Egreso</strong>.</td>
+      </tr>
+      <tr>
+        <td><strong>Colaboradores sin equipos</strong></td>
+        <td>Admiten <strong>Egreso rápido</strong> (sin PDF) o emisión de <strong>Acta de Baja de Accesos</strong>; solo pueden eliminarse físicamente si tienen 0 actas y 0 equipos históricos.</td>
+      </tr>
+      <tr>
+        <td><strong>Fecha de egreso / cambio</strong></td>
+        <td>El servidor valida que la fecha del egreso nunca sea anterior a la <code>fecha_asignacion</code> del hardware devuelto.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout callout-ok">
+    <strong>Referencia cruzada:</strong> Para el alta de nuevos colaboradores, creación de usuarios en Microsoft 365, preparación de equipos nuevos/reasignados y emisión de Hojas de Bienvenida y Actas de Entrega, consulte el documento complementario <strong>Manual de procedimientos para nuevos ingresos</strong> (<code>MANUAL_PROCEDIMIENTO_INGRESOS.pdf</code>).
+  </div>
+</div>
+
+</body>
+</html>
